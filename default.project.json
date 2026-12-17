@@ -1,0 +1,72 @@
+{
+  "name": "Roblox TOP",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false,
+        "Gravity": 196.2
+      },
+      "Harbor": {
+        "$path": "build/Harbor.rbxmx"
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "ClockTime": 15.1,
+        "Brightness": 2.15,
+        "Ambient": [
+          0.42,
+          0.42,
+          0.52
+        ],
+        "OutdoorAmbient": [
+          0.55,
+          0.57,
+          0.68
+        ],
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 0.38,
+        "EnvironmentSpecularScale": 0.3
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Arena": {
+        "$path": "src/Arena.luau"
+      },
+      "Command": {
+        "$className": "RemoteEvent"
+      },
+      "Snapshot": {
+        "$className": "RemoteEvent"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Game": {
+        "$path": "src/Game.server.luau"
+      },
+      "Simulation": {
+        "$path": "src/Simulation.luau"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Play": {
+          "$path": "src/Play.client.luau"
+        },
+        "Look": {
+          "$path": "src/Look.luau"
+        },
+        "HUD": {
+          "$path": "src/HUD.luau"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+tools/
+build/
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm.lock
+*.log
+*.tmp
+.env*
+.DS_Store
+Thumbs.db
+.vscode/
