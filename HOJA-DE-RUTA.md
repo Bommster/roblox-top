@@ -1,0 +1,23 @@
+# Roblox TOP · Hoja de ruta del prototipo 0.1
+
+17 de diciembre de 2026 · Nombre de carpeta provisional. El título comercial queda pendiente.
+
+**Pregunta de la prueba**  
+¿Un duelo entre dos personas en una ciudad portuaria da ganas de jugar una segunda ronda? La meta es poder comprobarlo en Studio, sin subir el proyecto ni gastar Robux.
+
+| Paso | Alcance | Criterio para avanzar |
+| --- | --- | --- |
+| 1. Entorno y proyecto | Instalar Roblox Studio, preparar compilación local y control de versiones. | Abrir un archivo de lugar editable con todos sus scripts, sin precisar plugins. |
+| 2. Puerto | Plaza, muelle, almacenes, calles con coberturas y caminos alternativos. | Cruzar el mapa con cámara elevada sin perder de vista al personaje. |
+| 3. Duelo | Movimiento nativo, selección manual, ataque básico automático y combate validado por el servidor. | Un obstáculo corta el disparo. Salir del alcance detiene los golpes. |
+| 4. Clases | **Corsair** con dos espadas y **Gunslinger** con pistola. Cuatro habilidades por clase. | Cada clase puede iniciar, responder y escapar de un encuentro. |
+| 5. Equipo | Armas iniciales y elección de un accesorio. | El equipo tiene un efecto comprobable sobre el personaje. |
+| 6. Partida | Rondas de cinco minutos, marcador, desenlace y revancha. Rival de práctica al probar a solas. | Jugar dos rondas seguidas y pasar de práctica a PvP sin reiniciar. |
+| 7. Verificación | Compilar, validar scripts y reglas, comprobar el archivo final y documentar pruebas en Studio. | Distinguir pruebas automáticas de las pruebas manuales pendientes. |
+
+## Decisiones para esta prueba
+
+- Preparar un escenario propio, con nombres de clases en inglés. No usar archivos ni elementos gráficos de otro juego.
+- Usar reaparición rápida y victorias por eliminaciones para maximizar los encuentros por ronda. Este formato se limita al prototipo de combate.
+- Posponer la extracción definitiva, el inventario permanente, los intercambios y la tienda hasta validar el combate. Ninguna compra real en esta versión.
+- Probar primero con dos personas. Anotar si el objetivo se distingue, si el perdedor entiende cómo responder y si ambos desean repetir. Después evaluar controles táctiles y equilibrio.
