@@ -1,3 +1,4 @@
+import {locker} from './locker.js'
 import * as T from 'three'
 import {newTrails} from './trails.js'
 import {LuauState} from 'luau-web'
@@ -53,14 +54,15 @@ function ring(color,r=2.7){
   return obj
 }
 const rigs=[]
-function pirate(name,id){
+function pirate(name,id,weapon,rank){
   const g=new T.Group(),body=new T.Group(),moving=[],parts=[]
   g.add(body)
-  for(const bit of geo.rigs[name]){
+  for(const bit of geo.rigs[weapon]||geo.rigs[name]){
     const obj=new T.Mesh(unit[bit.shape],new T.MeshStandardMaterial({color:'#'+bit.color}))
     obj.castShadow=true
     obj.receiveShadow=true
     const base=basis(bit)
+    if(rank>1&&['cee9f4','f8ba53','b18bff','64ffe4'].includes(bit.color.toLowerCase()))obj.material.color.set('#'+db.items.find(d=>d.kit&&d.rank===rank).hue)
     if(bit.color==='53ffd8')obj.material.color.setHex(id?0x50ffdd:0xff6157)
     parts.push(obj.material)
     if(bit.joint){
@@ -76,7 +78,7 @@ function pirate(name,id){
   }
   scene.add(g)
   const mark=ring(id?0x20ffce:0xff5839)
-  rigs[id]={g,body,moving,mark,name,parts,init:false,pose:[]}
+  rigs[id]={g,body,moving,mark,name,weapon,parts,init:false,pose:[]}
 }
 const db=geo.arena,classes=db.classes,keys=db.keys
 const arrow=$('arrow').getContext('2d')
@@ -93,34 +95,50 @@ let armed=0,cursor=null,destination=null,hitUntil=-1,concealed=false,enemyKills=
 const canvas=renderer.domElement
 let portal,loot=[],bag=[],rivalOut=false,lives=db.lives,rivalLives=db.lives
 const guest=location.hash==='#duel'&&!!window.opener
-const keyName='harbor.profile.v1.'+(guest?2:1)
-let profile={owned:[1,2]}
 const namesOf=list=>list.map(id=>db.items[id-1].name).join(' · ')
 const numbers=list=>list?list.split(',').map(Number):[]
-try{
-  const saved=JSON.parse(localStorage.getItem(keyName))
-  if(saved&&Array.isArray(saved.owned)&&saved.owned.every(n=>db.items[n-1])){
-    profile=saved
-    if(classes.includes(saved.chosen))selected=classes.indexOf(saved.chosen)
-    if(profile.owned.includes(saved.item))charm=saved.item
+const inventory=locker(db,guest,refresh)
+let profile=inventory.profile,fire=geo.flask,runLocal,pendingInvite=false
+function save(){return inventory.save()}
+const portrait=new T.WebGLRenderer({alpha:true,antialias:true})
+portrait.setSize(255,245,false)
+portrait.setPixelRatio(Math.min(1.5,devicePixelRatio))
+$('model').append(portrait.domElement)
+const port=new T.Scene(),lens=new T.PerspectiveCamera(32,255/245,.1,90)
+const keyLight=new T.DirectionalLight(0xffebbb,2.35)
+keyLight.position.set(3,7,-5)
+port.add(new T.HemisphereLight(0xecffff,0xe2b8a5,1.85),keyLight)
+let model,modelKey
+function portraitOf(d){
+  if(modelKey===d.name+d.rank)return
+  modelKey=d.name+d.rank
+  if(model){port.remove(model);model.traverse(o=>o.material?.dispose())}
+  model=new T.Group()
+  for(const bit of geo.rigs[d.name]){
+    const tint=d.rank>1&&['cee9f4','f8ba53','b18bff','64ffe4'].includes(bit.color.toLowerCase())?d.hue:bit.color
+    const part=new T.Mesh(unit[bit.shape],new T.MeshStandardMaterial({color:'#'+tint}))
+    part.applyMatrix4(basis(bit));model.add(part)
   }
-  $('save').textContent='Inventario local'
-}catch{$('save').textContent='Solo esta sesión'}
-function save(){
-  profile.item=charm;profile.chosen=classes[selected]
-  try{
-    localStorage.setItem(keyName,JSON.stringify(profile))
-    $('save').textContent='Guardado en este navegador'
-  }catch{$('save').textContent='Solo esta sesión'}
+  port.add(model)
+  lens.position.set(6.8,5.6,-11.8)
+  lens.lookAt(0,3.4,0)
+  portrait.render(port,lens)
 }
+$('save').textContent='Inventario local · 0.13'
 function refresh(){
-  const c=db[classes[selected]],item=db.items[charm-1]
-  $('statsLine').textContent=(c.hp+item.hp)+' vida · '+(c.speed+item.speed)+' vel.'
-    +(c.recovery?' · +'+c.recovery+' vida por baja':'')
+  profile=inventory.profile
+  selected=classes.indexOf(profile.chosen);charm=profile.item
+  const c=inventory.spec(),item=db.items[charm-1]
+  const [weapon,hat,coat,gloves,boots]=inventory.outfit().map(id=>db.items[id-1])
+  skills[selected]=c.skills.map(s=>[s.name,s.label])
+  fire=selected===1?c.skills[3]:geo.flask
+  portraitOf(weapon)
+  inventory.paint()
+  $('statsLine').textContent=(c.hp+item.hp+(hat.rank-1)*3)+' vida · '+Math.round(c.hit*(1+(weapon.rank-1)*.03))+' daño · '+(c.speed+item.speed+(boots.rank-1)*.2).toFixed(1)+' vel. · '+(coat.rank-1)+'% DEF · +'+c.recovery+' vida por baja'
   if(profile.last){
     const {won,items,kills,lost,eliminated}=profile.last
     const lead=document.createElement('b')
-    lead.textContent=(won?'Última extracción':eliminated?'Sin vidas':'Tiempo agotado')+'   ·   '+kills+' bajas'
+    lead.textContent=(won?'Última extracción · +'+(profile.last.gold||0)+' oro':eliminated?'Sin vidas':'Tiempo agotado')+'   ·   '+kills+' bajas'
     $('receipt').replaceChildren(lead,won?(namesOf(items)||'Volviste sin botín.'):eliminated?'Perdiste la última vida. Tu equipo sigue en el muelle.':'Botín sin extraer · '+lost)
   }
   $('description').replaceChildren(...c.skills.map((s,i)=>{
@@ -142,13 +160,13 @@ function refresh(){
 classes.forEach((name,i)=>{
   const b=document.createElement('button')
   b.innerHTML=name+'<small>'+db[name].weapon+'</small>'
-  b.onclick=()=>{selected=i;refresh()}
+  b.onclick=()=>inventory.switchClass(name)
   $('classes').append(b)
 })
-db.items.forEach((item,i)=>{
+db.items.slice(0,6).forEach((item,i)=>{
   const b=document.createElement('button')
   b.innerHTML='<i style="--jewel:#'+(item.hue||'82F1D0')+'"></i><span>'+item.name+'<small></small></span>'
-  b.onclick=()=>{charm=i+1;refresh()}
+  b.onclick=()=>inventory.charm(i+1)
   $('items').append(b)
 })
 refresh()
@@ -160,8 +178,8 @@ let noticeUntil=0,locked=false,queuedSkill=0,nextSkill=0,basicAt=0,noticeText=''
 const triggered=[-1,-1,-1,-1]
 let partner=guest?window.opener:null,paired=false,pairRunning=false,otherReady,remoteQueue=[]
 const otherName=()=>paired?'Rival':'Rook'
-function start(other){
-  save()
+function start(other,otherGear){
+  if(!save()){refresh();return}
   paired=Boolean(other)
   pairRunning=paired
   $('opponent').textContent=paired?'Rival':'Rook · IA'
@@ -170,8 +188,10 @@ function start(other){
   noticeUntil=0;basicAt=0;locked=false
   triggered.fill(-1)
   for(const v of rigs){dispose(v.g);dispose(v.mark)}
-  pirate(classes[selected],1)
-  pirate(other||(selected===0?'Gunslinger':'Corsair'),0)
+  const weapon=db.items[inventory.outfit()[0]-1]
+  const opponentWeapon=db.items[numbers(otherGear)[0]-1]
+  pirate(classes[selected],1,weapon.name,weapon.rank)
+  pirate(other||(selected===0?'Gunslinger':'Corsair'),0,opponentWeapon?.name,opponentWeapon?.rank)
   active=true;queued=guest?[]:[[classes[selected],charm]]
   $('menu').hidden=true
   $('hud').hidden=false
@@ -197,7 +217,7 @@ dockTitle()
 if(guest)$('versus').hidden=true
 $('start').onclick=()=>{
   if(guest){
-    send('ready',[classes[selected],charm])
+    send('ready',[classes[selected],charm,inventory.outfit().join(',')])
     $('start').disabled=true
   }else{
     if(partner&&!partner.closed)partner.close()
@@ -220,13 +240,16 @@ function endPair(){
 window.addEventListener('message',event=>{
   if(!partner||event.source!==partner)return
   const {type,data}=event.data||{}
+  if(type==='present'&&pendingInvite&&!guest){pendingInvite=false;inventory.invite();return}
+  if(type==='offers'||type==='change'){inventory.message(type,data);return}
+  if(inventory.trading)return
   if(!guest&&type==='ready'&&!active&&!pairRunning){
     otherReady=data
     remoteQueue=[]
-    send('begin',classes[selected])
-    start(data[0])
+    send('begin',[classes[selected],inventory.outfit().join(',')])
+    start(data[0],data[2])
   }else if(guest&&type==='begin'){
-    start(data)
+    start(...data)
   }else if(guest&&type==='state'&&active){
     renderState(data)
   }else if(!guest&&type==='command'&&pairRunning&&remoteQueue.length<6){
@@ -259,7 +282,7 @@ function selectSkill(i,aid=false){
     noticeUntil=now+.83
     return
   }
-  const sk=db[classes[selected]].skills[i-1]
+  const sk=inventory.spec().skills[i-1]
   if(!sk.range&&!(aid&&sk.aid)){
     armed=0;command('skill',i)
   }else{
@@ -285,7 +308,7 @@ window.onkeydown=e=>{
 window.onblur=()=>{armed=0;cursor=null}
 const vec=(...p)=>new T.Vector3(...p)
 const mouse=new T.Raycaster()
-const fire=geo.flask
+// Ground skill is resolved from the equipped weapon.
 function groundAim(){return armed===4&&selected===1}
 function floorPoint(pt){
   mouse.setFromCamera({x:pt.x/innerWidth*2-1,y:1-pt.y/innerHeight*2},camera)
@@ -322,6 +345,8 @@ const targetEdge=guideMesh(fire.radius-.35,fire.radius+.11,0x172935,.8)
 ;[rangeEdge,castRange,targetFill,targetEdge,targetRing].forEach((m,i)=>m.renderOrder=10+i)
 function drawGuide(active,pt){
   const aim=active&&pt?fireSpot(pt):null
+  for(const m of [rangeEdge,castRange])m.scale.setScalar(fire.range/geo.flask.range)
+  for(const m of [targetRing,targetFill,targetEdge])m.scale.setScalar(fire.radius/geo.flask.radius)
   rangeEdge.visible=castRange.visible=active
   targetFill.visible=targetRing.visible=targetEdge.visible=Boolean(aim?.goal)
   if(!active)return null
@@ -337,7 +362,7 @@ function drawGuide(active,pt){
   const tip=$('hint')
   tip.dataset.state=aim?.reason?'invalid':'ground'
   tip.textContent=aim?.reason?aim.reason+' · máximo '+fire.range+' studs':
-    'Fuego · elegí el piso · alcance '+fire.range+' · radio '+fire.radius
+    (fire.name==='Arrow Rain'?'Lluvia':'Fuego')+' · elegí el piso · alcance '+fire.range+' · radio '+fire.radius
   return aim
 }
 function enemyBounds(){
@@ -374,7 +399,7 @@ function updatePointer(){
     pointer.dataset.valid=(ground?!spot?.reason:over)?'yes':'no'
     pointer.lastElementChild.textContent=ground&&spot?.distance!==undefined?Math.ceil(spot.distance)+' / '+fire.range+' studs':armed?skills[selected][armed-1][0]:locked?'Atacando':'Atacar'
   }
-  const queuedTarget=queuedSkill&&db[classes[selected]].skills[queuedSkill-1].range
+  const queuedTarget=queuedSkill&&inventory.spec().skills[queuedSkill-1].range
   reticle.hidden=!box||!(locked||over||queuedTarget)
   if(!reticle.hidden){
     reticle.dataset.mode=armed&&over||queuedTarget&&!locked?'cast':locked?'attack':'hover'
@@ -496,9 +521,11 @@ function draw(dt){
       pose(rig,a,dt)
       rig.mark.position.set(rig.base.x,.64,rig.base.z)
       const condition=a[12]>now?'Sigilo':['Aturdido','Silencio','Furia','Sigilo','Protección','Lento'].find((_,i)=>a[i+9]>now)
-      const wind=a[19]?db[rig.name].skills[a[19]-1].name:null
+      const wind=a[19]?(db.variants[rig.weapon]||db[rig.name]).skills[a[19]-1].name:null
       tag.textContent=wind||(a[23]?'Extrayendo':condition)||(id?'Vos':(locked?'▼ ':'')+otherName())+(a[22]?'  +'+a[22]:'')
-      tag.style.color=id?'#98ffdb':'#fff1d1'
+      const marked=!id&&selected===3&&a[4]<=a[5]*.35
+      if(marked)tag.textContent='☀ '+tag.textContent
+      tag.style.color=marked?'#ffcb55':id?'#98ffdb':'#fff1d1'
       place(tag,g.position.clone().add(vec(0,7,0)))
     }
     for(const [k,group] of Object.entries(covers)){
@@ -592,7 +619,7 @@ function updateUI(p,q,end,status){
     (now<hitUntil&&locked?'¡Golpe!':status)+'   ·   '+distance+' studs'
   $('notice').hidden=now>noticeUntil||phase!=='fight'||p[4]<=0||(groundAim()&&!cursor?.touch&&noticeText==='Fuera de alcance')
   $('notice').textContent=noticeText
-  const basicDelay=db[classes[selected]].delay*(p[11]>now ? db[classes[selected]].skills[3].cadence:1)
+  const basicDelay=inventory.spec().delay/(1+(db.items[inventory.outfit()[3]-1].rank-1)*.01)*(p[11]>now ? inventory.spec().skills[3].cadence:1)
   $('cadence').hidden=(!locked&&now>basicAt+.28)||phase!=='fight'||p[4]<=0
   $('cadence').firstElementChild.style.width=Math.min(100,Math.max(0,(1-(basicAt-now)/basicDelay)*100))+'%'
   const banner=$('banner')
@@ -600,7 +627,9 @@ function updateUI(p,q,end,status){
   banner.textContent=phase==='ready'?'En guardia  ·  '+sec:(lives===1?'Última vida':lives+' vidas')+' · volvés en '+Math.max(1,Math.ceil(p[7]-now))+' s'
   for(let i=0;i<4;i++){
     const b=buttons[i],cd=p[15+i]-now
-    const html='<b>'+(nextSkill===i+1?'2°':queuedSkill===i+1?'…':cd>0?cd.toFixed(1):keys[i]+'<sup>'+(i+1)+'</sup>')+'</b>'+skills[selected][i][1]
+    const solar=selected===3&&i===2&&q[4]>0&&q[4]<=q[5]*.35&&cd<=0
+    b.style.boxShadow=solar?'inset 0 0 14px #ffb11d99':''
+    const html='<b>'+(nextSkill===i+1?'2°':queuedSkill===i+1?'…':cd>0?cd.toFixed(1):keys[i]+'<sup>'+(i+1)+'</sup>')+'</b>'+(solar?'☀ 44':skills[selected][i][1])
     if(b.innerHTML!==html)b.innerHTML=html
     b.classList.toggle('cool',cd>0||p[9]>now||p[10]>now)
     b.classList.toggle('armed',armed===i+1)
@@ -611,7 +640,7 @@ function updateUI(p,q,end,status){
 async function step(dt){
   const [action,x,z]=queued.shift()||['',0,0]
   const [op,u,v]=remoteQueue.shift()||['',0,0]
-  const args=await tick(dt,action,x||0,z||0,1,paired?otherReady[0]:'',paired?otherReady[1]:0,op,u||0,v||0)
+  const args=await tick(dt,action,x||0,z||0,1,paired?otherReady[0]:'',paired?otherReady[1]:0,op,u||0,v||0,action===classes[selected]?inventory.outfit().join(','):'',paired?otherReady[2]:'')
   if(paired){
     const second=await tick(0,'',0,0,2)
     send('state',[second,op])
@@ -644,18 +673,18 @@ function renderState([args,action]){
     zones.forEach(dispose);zones=[]
     previous=areas
     if(areas)for(const area of areas.split('|')){
-      const [x,z]=area.split(',').map(Number)
-      const rim=ring(0xff5311,fire.radius);rim.position.set(x,.71,z);zones.push(rim)
-      const disc=new T.Mesh(new T.CircleGeometry(fire.radius,36),new T.MeshBasicMaterial({color:0xff6300,transparent:true,opacity:.35}))
+      const [x,z,expiry,radius,bow]=area.split(',').map(Number)
+      const rim=ring(bow?0x74fadd:0xff5311,radius);rim.position.set(x,.71,z);zones.push(rim)
+      const disc=new T.Mesh(new T.CircleGeometry(radius,36),new T.MeshBasicMaterial({color:bow?0x34aecc:0xff6300,transparent:true,opacity:.35}))
       disc.rotation.x=-Math.PI/2;disc.position.set(x,.69,z);scene.add(disc);zones.push(disc)
     }
   }
   updateUI(p,q,end,status)
   if(out){
     const won=out==='won',items=numbers(bank)
-    if(won)profile.owned=[...new Set([...profile.owned,...items])]
+    const gold=won?inventory.reward(items,p[6]):0
     const eliminated=out==='eliminated'
-    profile.last={won,items,kills:p[6],lost,deaths,eliminated}
+    profile.last={gold,won,items,kills:p[6],lost,deaths,eliminated}
     save()
     $('finish').hidden=false;$('hud').hidden=true;$('labels').hidden=true
     $('result').textContent=won?'¡Extracción completa!':eliminated?'Te quedaste sin vidas':'Tiempo agotado'
@@ -673,6 +702,8 @@ async function frame(ms){
   const dt=Math.max(0,Math.min(.18,(ms-last)/1000))
   last=ms
   if(partner?.closed){
+    inventory.message('disconnected')
+    pendingInvite=false
     if(pairRunning){
       endPair()
       active=false
@@ -691,7 +722,13 @@ async function frame(ms){
 }
 draw(0)
 const state=await LuauState.createAsync()
-;[tick]=await state.loadstring(GAME_SOURCE,'Duel',true)()
+;[tick,runLocal]=await state.loadstring(GAME_SOURCE,'Duel',true)()
+inventory.connect({runLocal,post:send,tradeable:()=>!active&&!pairRunning&&!$('menu').hidden,
+  launch(){
+    if(partner&&!partner.closed){inventory.invite();partner.focus()}
+    else{pendingInvite=true;$('versus').click();if(!partner)pendingInvite=false}
+  }})
+if(guest)send('present')
 $('start').disabled=false
 $('start').textContent=guest?'Listo para el duelo':'Práctica contra Rook · IA'
 $('versus').disabled=false

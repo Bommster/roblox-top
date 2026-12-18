@@ -3,6 +3,9 @@ local UIS=game:GetService("UserInputService")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
 local player=Players.LocalPlayer
+pcall(function()
+    game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
+end)
 local A=require(RS:WaitForChild("Arena"))
 local cmd=RS:WaitForChild("Command")
 local net=RS:WaitForChild("Snapshot")
@@ -40,6 +43,7 @@ local function roofs(people)
 end
 net.OnClientEvent:Connect(function(packet,msg)
     if not packet then ui:notify(msg);return end
+    if packet.docked and not packet.profile and snapshot then packet.profile=snapshot.profile end
     snapshot,received=packet,os.clock()
     local active={}
     mine,target=nil,nil

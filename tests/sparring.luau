@@ -44,7 +44,7 @@ local function act(s,p,q,bot,n)
     local t=s.time
     if p.wind or p.stun>t then return end
     local class=p.class
-    local spec=A[class]
+    local spec=A.spec(p)
     local skills=spec.skills
     local ready=p.mute<=t and p.cast<=t
     if not s:visible(p,q) then
@@ -117,7 +117,15 @@ local function act(s,p,q,bot,n)
         end
         return false
     end
-    if class=="Gunslinger" then
+    if spec==A.Bow then
+        if cast(2) then return end
+        if style==2 and shoot() then return end
+        if d<=27 and ready and p.cd[4]<=t and clear and (d<11 or q.wind or style==1) then
+            if s:command(p.id,"flask",q.x,q.z) then return end
+        end
+        if makeSpace() then return end
+        if cast(3) or cast(1) then return end
+    elseif class=="Gunslinger" then
         if (q.wind or d<13 or style==2) and cast(2) then return end
         if cast(1) then return end
         if style==2 and shoot() then return end
@@ -179,11 +187,11 @@ local function start(s,seed,kind)
     end
     assert(A.clear(a.x,a.z,A.radius) and A.clear(b.x,b.z,A.radius))
 end
-function B.play(left,right,seed,kind,move,gear)
+function B.play(left,right,seed,kind,move,gear,leftGear,rightGear)
     local s=Sim.new()
     local item=gear or (seed%6+1)
-    s:join(1,"A",left,item)
-    if kind~="rook" then s:join(2,"B",right,item) end
+    s:join(1,"A",left,item,leftGear)
+    if kind~="rook" then s:join(2,"B",right,item,rightGear) end
     -- Skip only the countdown.
     while s.phase=="ready" do s:step(A.tick) end
     local a,b=s.people[1],s.people[2] or s.people[0]

@@ -50,6 +50,18 @@ for _,c in A.classes do
     step(s,25)
     assert(s.filled and not s.practice and s.people[-5])
 end
+do
+    local s=S.new()
+    s:join(1,"Mage","Stormcaller",1);s:fill();step(s,5.1)
+    local caster=s.people[1]
+    caster.hp=60
+    s:hit(caster,s.people[-3],500)
+    assert(caster.hp==78 and caster.shield==18 and caster.ward==s.time+7)
+    s:hit(s.people[-2],caster,19)
+    assert(caster.hp==77)
+    s:remove(1)
+    assert(s:join(2,"New player","Corsair",1))
+end
 for roll=1,100 do
     for k=1,#A.kits do
         local item=A.items[A.drop(roll,k)]

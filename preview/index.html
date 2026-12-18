@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Duelo en el puerto · Práctica local</title>
+<title>El muelle · Práctica 0.13</title>
 <style>
 *{box-sizing:border-box} body{margin:0;background:#1a5461;color:#fff1d1;font:15px "Segoe UI",sans-serif;overflow:hidden;user-select:none;touch-action:none}canvas{display:block}button{font:inherit;border:0;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid white}button:hover{filter:brightness(1.14)}
 #menu,#finish{position:absolute;inset:0;background:linear-gradient(90deg,#031927a8,transparent);display:flex;align-items:center;padding:5vw;z-index:3} [hidden]{display:none!important}
@@ -119,6 +119,67 @@ h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-h
 #description small{grid-column:1/-1;font-size:11px}#description em{font-size:10px}#classes small{display:none}
 #menu header,.loadout{flex-wrap:wrap}#start,#versus{font-size:12px}#menu .sheet{max-height:94dvh}
 #notice{font-size:12px;padding:6px 16px}}
+/* Dock */
+#menu{justify-content:center;background:linear-gradient(120deg,#041827a3,#07344a73);padding:1.7vh 2vw}
+#menu .sheet{width:min(1090px,97vw);max-height:96vh;padding:17px 24px 15px;background:linear-gradient(145deg,#0c2132fa,#0b1929fc);border:1px solid #abdbd049}
+#menu header{font-size:11px}
+#lineStats{justify-content:flex-start;gap:24px;border-bottom:1px solid #355164;margin:3px 0 10px;padding:0 0 10px}
+#menu h1{margin:0;font-size:33px;letter-spacing:-1px;font-family:Georgia,serif}
+#coins{margin-left:auto;color:#ffda85;font-size:17px;white-space:nowrap}
+#coins:before{content:'◆';margin-right:7px;color:#ffbc56}
+#receipt{margin:0;padding:3px 13px;background:none;font-size:12px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#receipt b{margin:0 0 1px}
+#deck{display:grid;grid-template-columns:1.14fr 1fr;gap:23px;min-width:0}
+#deck>div{min-width:0}
+#classes,#tabs{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 10px;gap:5px}
+#classes button,#tabs button{font-size:14px;border-radius:7px;height:39px;padding:0 4px}
+#classes small{display:none}
+#tabs{grid-template-columns:repeat(3,1fr)}
+#dresser{position:relative;border:1px solid #86b7bd30;border-radius:12px;background:radial-gradient(ellipse 38% 100% at 50% 52%,#317279,#143348 67%,#10293c);overflow:hidden}
+#model{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;pointer-events:none}
+#model:before,#model:after{content:"";position:absolute;width:197px;aspect-ratio:1;border:1px dashed #aad9c046;border-radius:100%}
+#model:after{width:167px;border-style:solid;border-color:#aad9c02b}
+#model canvas{position:relative;z-index:1;height:100%;width:auto}
+#slots{position:relative;display:grid;grid-template-rows:repeat(3,65px);grid-auto-flow:column;grid-template-columns:1fr 1fr;gap:8px 36%;padding:12px}
+#slots button{background:#0a2031de;border:1px solid #87b2be54;padding:6px;font-size:13px;color:var(--tier);border-radius:8px}
+#slots button small{color:#bdd1db;font-size:11px;font-weight:600;margin:0 0 5px;text-transform:uppercase;letter-spacing:1px}
+#statsLine{color:#91e8cb;font-weight:650;margin:8px 0 6px;text-align:center;font-size:13px}
+#description{margin:10px 0 3px;gap:10px}
+#description div{font-size:13px}
+#description small{grid-column:2/-1}
+#gearHeader{margin:5px 0 7px}
+#items{gap:5px;margin:4px 0 8px}
+#items button{font-size:12px;min-height:46px;background:#1a3245;border:1px solid transparent;padding:6px 5px 6px 10px;gap:8px}
+#items button.on{color:#e0fff4;background:#174443;border-color:#67c2a7}
+#items button:disabled{background:#112838;color:#839eae}
+#items button small{font-size:10px}
+#items button i{height:13px;width:10px}
+#backpack,#goods,#spares{overflow:auto;scrollbar-width:thin;scrollbar-color:#48677e #142737;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:6px;overscroll-behavior:contain}
+#backpack{height:145px}#goods{height:277px}#spares{height:112px}
+.sub{display:flex;justify-content:space-between;align-items:center;margin:6px 0;color:#82ddc3;font-size:11px;letter-spacing:1.2px}
+.sub button{flex:none;background:transparent;padding:4px 8px;color:#ffd387;font-size:12px}
+#deck button:disabled{cursor:default}
+.entry{height:45px;color:var(--tier);border:1px solid #385366;border-left:3px solid var(--tier);border-radius:6px;text-align:left;display:flex;align-items:center;padding:6px 9px;gap:8px;font-size:12px;background:#172f42}
+.entry svg{width:23px;height:23px;flex-shrink:0}
+.entry.active{background:#294c60;outline:1px solid var(--tier);outline-offset:-1px}
+.entry small{font-size:11px;margin:0;color:#c5dce5}
+#details{display:flex;gap:6px;margin-top:9px;align-items:center;background:#091a28;border-radius:8px;padding:10px 12px;min-height:65px;color:#fae2b6;font-size:13px;font-weight:650}
+#details span{flex:1}
+#details small{display:block;color:#a9c5d5;margin-top:4px;font-size:11.5px;font-weight:400}
+#details button,#exchange button{padding:10px;font-size:13px;flex:none}
+#details button,#exchange button.primary{color:#10312d;background:#7de3c6}
+#feedback{font-size:13px;color:#ffd58c;text-align:center}
+#feedback:not(:empty){padding-top:6px}
+.loadout{border-top:1px solid #395164;margin:12px 0 0;padding-top:12px}
+#exchange{font-size:14px}
+#exchange h2{font: bold 23px Georgia;color:#ffda8e;margin:20px 0 8px}
+#exchange p{margin:6px 0 12px;font-size:13px}
+#exchange .offer{background:#142f41;padding:12px 14px;border-left:3px solid #65dec2;margin-bottom:8px;color:#ffeac8}
+#exchange .offer b{display:block;text-transform:uppercase;font-size:10px;letter-spacing:1px;color:#9ed4dc;margin-bottom:3px}
+#exchange .actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+#controls{margin-top:6px}
+@media(max-width:930px){#deck{gap:13px}#menu .sheet{padding:14px}#items{grid-template-columns:repeat(2,1fr)}#backpack{height:100px}#slots{padding:7px;column-gap:34%}#slots button{font-size:11px}#classes button,#tabs button{font-size:12px}#description small{grid-column:1/-1}}
+@media(max-width:745px){#deck{display:block}.locker{margin-top:12px}#menu h1{font-size:23px}#lineStats{gap:8px;flex-wrap:wrap}#receipt{order:3;max-width:100%}#menu .sheet{max-height:96dvh}#menu .loadout{position:sticky;bottom:-14px;background:#0b1d2c;padding:7px 0;z-index:2}#menu #mode{font-size:9px}#menu #save{font-size:10px}#description{grid-template-columns:1fr 1fr}#description em{display:none}#model canvas{height:84%}#model:before{width:135px}#model:after{width:111px}#statsLine{font-size:12px}#slots{grid-template-rows:repeat(3,62px)}.entry{font-size:11px;padding:5px;gap:4px}.entry svg{width:17px}}
 </style>
 <body>
 <div id="labels"><div class="tag" id="tag1"></div><div class="tag" id="tag0"></div></div>
@@ -135,13 +196,31 @@ h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-h
 <section id="menu">
 <div class="sheet">
 <header><div class="eyebrow" id="mode">◆ &nbsp; MUELLE &nbsp; / &nbsp; 5 MIN</div><span id="save"></span></header>
-<div id="lineStats"><h1>Prepará tu salida</h1><span id="statsLine"></span></div>
-<div id="receipt"><b>Primera incursión</b>Acercate a los cofres y salí por el portal para conservar el botín.</div>
-<div class="eyebrow">CLASE &nbsp; / &nbsp; HABILIDADES</div>
+<div id="lineStats"><h1>El muelle</h1><div id="receipt"><b>Primera incursión</b>Extraé los cofres por el portal para conservar el botín.</div><strong id="coins"></strong></div>
+<main id="deck">
+<div class="hero">
 <div class="row" id="classes"></div>
+<div id="dresser"><div id="model"></div><div id="slots"></div></div>
+<div id="statsLine"></div>
 <div id="description"></div>
-<div id="gearHeader"><div class="eyebrow">INVENTARIO</div><small>Equipá 1 accesorio · queda protegido</small></div>
+</div>
+<div class="locker">
+<nav id="tabs"><button id="inventory" class="on">Inventario</button><button id="shop">Mercado</button><button id="trade">Comercio</button></nav>
+<div id="equipment">
+<div id="gearHeader"><div class="eyebrow">ACCESORIOS</div><small>Tu equipo queda protegido</small></div>
 <div class="row" id="items"></div>
+<div class="sub"><b id="section">ARMAS Y ARMADURA</b><button id="reset">Ver todo</button></div>
+<div id="backpack"></div>
+</div>
+<div id="market" hidden>
+<div class="sub"><b>PRECIO FIJO</b><button id="sales">Vender mis piezas</button></div>
+<div id="goods"></div>
+</div>
+<div id="exchange" hidden></div>
+<div id="details"></div>
+</div>
+</main>
+<div id="feedback" role="status"></div>
 <div class="loadout"><button id="start" disabled>Preparando el puerto…</button><button id="versus" disabled>1v1 en dos ventanas</button></div>
 <p id="controls">Clic para moverte o atacar · QWER o 1–4 para habilidades · X para cancelar</p>
 </div>

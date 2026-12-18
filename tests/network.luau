@@ -14,8 +14,11 @@ local inbox={}
 local players={PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayers=function()return {} end}
 local events=signal()
 local clock=signal()
-local out={FireClient=function(_,p,data) if data then inbox[p]=data end end}
-local deps={Inventory=require("../src/Inventory"),Arena=A,Simulation=Sim,Command={OnServerEvent=events},Snapshot=out}
+local out={FireClient=function(_,p,data) if data then
+    if data.docked and not data.profile and inbox[p] then data.profile=inbox[p].profile end
+    inbox[p]=data
+end end}
+local deps={Market=require("../src/Market"),Inventory=require("../src/Inventory"),Arena=A,Simulation=Sim,Command={OnServerEvent=events},Snapshot=out}
 function deps:WaitForChild(name) return assert(self[name]) end
 local services={Players=players,ReplicatedStorage=deps,RunService={Heartbeat=clock,IsStudio=function()return true end}}
 local env={game={GameId=0,BindToClose=function()end,GetService=function(_,k) return assert(services[k]) end},script={Parent=deps},require=function(x) return x end}
@@ -101,6 +104,64 @@ assert(inbox[a].docked and inbox[a].profile.last.won and #inbox[a].profile.owned
 print("PASS server inventory: unauthorized equipment refused, extraction banked")
 print("PASS server with simulated endpoints · privacy, combat, result, rematch and disconnect")
 
+-- Start a clean, unpublished session and trade using only public RemoteEvent verbs.
+lua.load(fs.readFile("src/Game.server.luau"),{environment=env})()
+for _,pl in {a,b} do
+    players.PlayerAdded:Fire(pl)
+    events:Fire(pl,"hello")
+end
+tick(2)
+local function command(pl,...)
+    events:Fire(pl,...)
+    tick(2)
+end
+local function profile(pl) return inbox[pl].profile end
+local function trade(pl) return inbox[pl].trade end
+local function buy(pl,id) command(pl,"buy",id,profile(pl).rev) end
+buy(a,8);buy(b,26)
+assert(#profile(a).pack==1 and profile(a).gold==20)
+local sword,arch=profile(a).pack[1].uid,profile(b).pack[1].uid
+command(a,"equip","Gunslinger",sword)
+assert(profile(a).class=="Corsair")
+command(a,"equip","Corsair",sword)
+command(a,"sell",sword,profile(a).rev)
+assert(profile(a).gold==20)
+command(a,"equip","Corsair","@7")
+command(a,"invite",inbox[b].id)
+assert(trade(b).incoming and not trade(a).open)
+command(b,"accept",trade(b).rev)
+command(a,"offer",trade(a).rev,{uid=sword,gold=5})
+command(b,"offer",trade(b).rev,{uid=arch,gold=3})
+local rev=trade(b).rev
+for _,bad in {{uid=sword,gold=0},{uid=arch,gold=-3},{uid="@25",gold=0},{uid="",gold=21},{uid="",gold=0/0}} do
+    command(b,"offer",rev,bad)
+    assert(trade(a).rev==rev)
+end
+command(a,"lock",rev);command(b,"lock",rev);command(a,"confirm",rev)
+assert(profile(a).pack[1].uid==sword and trade(a).mine.confirmed)
+command(b,"offer",rev,{uid=arch,gold=0})
+assert(not trade(a).mine.locked and not trade(a).mine.confirmed)
+command(b,"confirm",rev)
+assert(profile(a).gold==20)
+rev=trade(a).rev
+command(a,"lock",rev);command(b,"lock",rev)
+command(b,"confirm",rev);command(a,"confirm",rev);command(a,"confirm",rev)
+assert(not trade(a) and profile(a).gold==15 and profile(b).gold==25)
+assert(profile(a).pack[1].uid==arch and profile(b).pack[1].uid==sword)
+command(b,"sell",sword,profile(b).rev);assert(profile(b).gold==65)
+command(b,"sell",sword,profile(b).rev);assert(profile(b).gold==65)
+command(a,"invite",inbox[b].id);command(b,"accept",trade(b).rev)
+players.PlayerRemoving:Fire(b);tick(1)
+assert(not trade(a))
+players.PlayerAdded:Fire(b);command(b,"hello");assert(profile(b).gold==65)
+command(a,"invite",inbox[b].id);tick(390);assert(not trade(a))
+command(a,"queue");command(b,"queue")
+command(a,"equip","Gunslinger",arch)
+assert(inbox[a].waiting==2 and inbox[a].queued)
+tick(240)
+assert(#inbox[a].actors==5 and find(a).mods.weapon=="Longbow" and not inbox[a].queued)
+command(a,"equip","Corsair","@7");assert(find(a).class=="Gunslinger")
+print("PASS market: offers, stale approvals, double confirm, conservation, resale, reconnect, timeout, 2+3 queue")
 -- Exercise the same storage adapter with an in-memory replacement for Roblox.
 -- No Studio API permissions or live accounts are involved.
 local records,attempts={},0

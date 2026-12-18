@@ -49,6 +49,7 @@
       "Game": {
         "$path": "src/Game.server.luau"
       },
+      "Market": {"$path":"src/Market.luau"},
       "Inventory": {"$path": "src/Inventory.luau"},
       "Simulation": {
         "$path": "src/Simulation.luau"

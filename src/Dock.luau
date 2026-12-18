@@ -14,7 +14,7 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
     tab,page,filter="Equipo",1,"Todo"
     local function send(...) cmd:FireServer(...) end
     label(24,12,175,33,"EL MUELLE",24,white,heavy)
-    label(25,45,320,19,"PUERTO LIBRE    /    5 VIDAS   ·   5 MIN",12,sea)
+    label(25,45,320,19,"VERSIÓN 0.13    /    5 VIDAS   ·   5 MIN",12,sea)
     local record=label(326,12,475,24,"Bienvenido a bordo",16,gold)
     local haul=label(326,37,475,25,"Extraé los cofres por el portal para conservar el botín.",13,muted)
     local money=label(815,12,201,24,"",18,gold,heavy)
@@ -52,7 +52,7 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
         local x=if i<=3 then 35 else 379
         local y=156+(i-1)%3*72
         local b=button(menu,x,y,140,64,"",function()
-            if not p then return end
+            if not p or pkt.trade then return end
             tab="Equipo";filter=slot;page=1
             local _,uid=A.equipped(p,p.class,slot)
             selected=uid
@@ -68,23 +68,33 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
         skills[i]={label(58,y,124,25,"",13,white),label(181,y,350,25,"",12.5,muted,Enum.Font.GothamMedium)}
     end
     local tabs,rows={},{}
-    local tradeAction,tradeUI
+    local tradeAction,tradeUI,mode,confirm,offerUID
+    mode="Comprar"
     for i,name in {"Equipo","Mercado","Comercio"} do
         local b=button(menu,554+(i-1)*156,92,150,37,name,function()
             if pkt and pkt.trade then return end
-            tab=name;selected=nil;filter="Todo";page=1
+            tab=name;selected=nil;filter="Todo";page=1;confirm=nil
         end)
         b.TextSize=14;tabs[name]=b
     end
     local title=label(555,138,294,28,"",13,sea)
-    local reset=button(menu,855,138,160,27,"Ver todo",function() filter="Todo";page=1;selected=nil end)
+    local reset=button(menu,855,138,160,27,"Ver todo",function()
+        if tab=="Mercado" then mode=if mode=="Comprar" then "Vender" else "Comprar" end
+        filter="Todo";page=1;selected=nil;confirm=nil
+    end)
     reset.TextSize=13
     local hint=label(555,168,461,22,"",12.5,muted)
     local list={}
     for i=1,6 do
         local b=button(menu,554,196+(i-1)*39,462,35,"",function()
             local entry=list[(page-1)*6+i]
-            if entry then selected=entry.uid end
+            if entry then
+                selected=entry.uid;confirm=nil
+                if pkt.trade and pkt.trade.open then
+                    offerUID=selected
+                    send("offer",pkt.trade.rev,{uid=selected,gold=pkt.trade.mine.gold})
+                end
+            end
         end)
         local stripe=panel(b,6,5,4,25,white,2)
         local name=text(b,20,1,207,32,"",14,white,bold)
@@ -101,7 +111,7 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
     local info=label(554,467,464,23,"",13,gold)
     local extra=label(554,490,464,21,"",12,muted)
     local action=button(menu,554,515,462,34,"",function()
-        if not selected or not p then return end
+        if (not selected and not pkt.trade) or not p then return end
         if tab=="Equipo" then send("equip",p.class,selected)
         elseif tradeAction then tradeAction(tab,selected) end
     end)
@@ -132,7 +142,103 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
         hint.Text="Elegí una pieza del personaje para filtrar. El equipo queda protegido."
         reset.Text="Ver todo"
     end
-    -- Trade and market panels share the same paged list and selection.
+    local cancel=button(menu,528,575,158,43,"Cancelar",function()send("cancel")end)
+    local function coins(n)
+        if pkt.trade then
+            send("offer",pkt.trade.rev,{uid=offerUID or "",gold=math.clamp(pkt.trade.mine.gold+n,0,p.gold)})
+        end
+    end
+    local minus=button(menu,698,575,90,43,"−5 oro",function()coins(-5)end)
+    local plus=button(menu,796,575,90,43,"+5 oro",function()coins(5)end)
+    local clear=button(menu,894,575,122,43,"Quitar pieza",function()offerUID="";selected="";coins(0)end)
+    for _,b in {cancel,minus,plus,clear} do b.Visible=false;b.TextSize=14 end
+    local function desc(offer)
+        local d=offer.def and A.items[offer.def]
+        return (if d then d.name.." · "..d.tier else "Sin pieza").." + "..offer.gold.." oro"
+    end
+    local function spare()
+        for _,v in p.pack do
+            if not A.worn(p,v.uid) then
+                add(v.uid,v.def,if tab=="Mercado" then "+"..A.sell(v.def).." oro" else A.items[v.def].bonus)
+            end
+        end
+    end
+    tradeAction=function(section,uid)
+        local tr=pkt.trade
+        if tr then
+            if not tr.open then
+                if tr.incoming then send("accept",tr.rev) end
+            elseif tr.mine.locked and tr.theirs.locked then send("confirm",tr.rev)
+            else send("lock",tr.rev) end
+        elseif section=="Comercio" then send("invite",uid)
+        elseif confirm==uid then
+            send(if mode=="Comprar" then "buy" else "sell",uid,p.rev)
+            confirm=nil;selected=nil
+        else confirm=uid end
+    end
+    tradeUI=function()
+        local tr=pkt.trade
+        cancel.Visible=tr~=nil
+        for _,b in {minus,plus,clear} do b.Visible=tr~=nil and tr.open==true end
+        if tr then
+            if tab~="Comercio" or not tr.open then page=1;offerUID="";selected="" end
+            tab="Comercio";reset.Visible=false
+            title.Text="COMERCIO    /    "..tr.peer
+            hint.Text=if tr.open then "Elegí una pieza libre. Cambiar la oferta reinicia las firmas." else "Invitación de comercio"
+            count.Text=math.max(0,math.ceil(tr.expires-pkt.t)).." s restantes"
+            if not tr.open then
+                notice.Text=if tr.incoming then tr.peer.." quiere comerciar" else "Esperando a "..tr.peer
+                footer.Text="Podés cancelar sin perder nada."
+                action.Visible=tr.incoming;action.Text="Aceptar invitación";style(action,true)
+                return
+            end
+            spare()
+            info.Text="Entregás   ·   "..desc(tr.mine)
+            extra.Text="Recibís   ·   "..desc(tr.theirs)
+            notice.Text=if tr.theirs.confirmed then "Tu compañero confirmó" elseif tr.theirs.locked then "Tu compañero revisó su oferta" else "Revisá los objetos y el oro"
+            footer.Text="La transferencia requiere las dos confirmaciones."
+            local ready=tr.mine.locked and tr.theirs.locked
+            action.Text=if ready then (if tr.mine.confirmed then "Esperando confirmación…" else "Confirmar intercambio") elseif tr.mine.locked then "Esperando revisión…" else "Marcar listo"
+            action.Visible=true;style(action,not tr.mine.locked or (ready and not tr.mine.confirmed))
+        elseif tab=="Mercado" then
+            offerUID=""
+            title.Text="MERCADO    /    "..mode
+            reset.Visible=true;reset.Text=if mode=="Comprar" then "Ir a vender" else "Ir a comprar"
+            if mode=="Comprar" then
+                hint.Text="Armas de "..p.class.." y armadura universal. Oro del juego."
+                for id,d in A.items do
+                    if d.slot~="Accessory" and (not d.class or d.class==p.class) and (d.rank==2 or d.rank==3) then
+                        add(id,id,A.price(id).." oro")
+                    end
+                end
+            else
+                hint.Text="Solo piezas sin equipar. El equipo inicial está protegido."
+                spare()
+            end
+            for _,v in list do
+                if selected==v.uid then
+                    local d=A.items[v.id]
+                    info.Text=d.name.." · "..d.tier.."   /   "..d.bonus
+                    action.Text=(if confirm==selected then "Confirmar   ·   " else "")..mode.."   ·   "..v.caption
+                    action.Visible=true;style(action,true)
+                end
+            end
+        elseif tab=="Comercio" then
+            offerUID=""
+            title.Text="JUGADORES EN EL MUELLE"
+            hint.Text=if not pkt.peers then "Comercio local disponible en Studio sin guardado en nube." else "Invitá a un jugador del mismo servidor que esté fuera de la cola."
+            for _,v in pkt.peers or {} do
+                table.insert(list,{uid=v.id,name=v.name,tier="Disponible",caption="Invitar",hue=sea})
+                if selected==v.id then
+                    action.Visible=true;style(action,true);action.Text="Invitar a "..v.name
+                end
+            end
+            if #list==0 then
+                info.Text="No hay otro jugador disponible."
+                extra.Text="En Studio, iniciá Server & Clients con dos jugadores."
+            end
+        end
+    end
     local function draw(packet,now)
         pkt=packet
         save.Text=packet.storage or ""
@@ -145,7 +251,7 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
         local am=A.items[p.item]
         avatar(c,mods)
         local angle=-.38+math.sin(now*.7)*.19
-        camera.CFrame=CFrame.lookAt(Vector3.new(14*math.sin(angle),5,-14*math.cos(angle)),Vector3.new(0,3,0))
+        camera.CFrame=CFrame.lookAt(Vector3.new(-14*math.sin(angle),5,-14*math.cos(angle)),Vector3.new(0,3,0))
         money.Text=p.gold.."   ORO"
         local last=p.last
         if last then
@@ -164,7 +270,7 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
             spec.hp+am.hp+mods.life,math.round(spec.hit*(1+mods.power)),spec.speed+am.speed+mods.speed,math.round(mods.armor*100),A[c].recovery)
         for i,sk in spec.skills do skills[i][1].Text=sk.name;skills[i][2].Text=sk.detail end
         notice.Text=packet.notice or (if packet.queued then "Buscando rivales   ·   "..packet.waiting.."/5" else "Todo listo para zarpar")
-        footer.Text=if packet.queued then (if packet.arenaBusy then "Esperando el fin de la ronda actual" else "Podés equiparte. Se completa con IA en "..math.max(0,math.ceil(packet.queueEnd-now)).." s") else "QWER o 1–4 para habilidades   ·   Clic para moverte o atacar"
+        footer.Text=if packet.queued then (if packet.arenaBusy then "Esperando el fin de la ronda actual" else "Podés equiparte. Se completa con IA en "..math.max(0,math.ceil(packet.queueEnd-now)).." s") elseif c=="Stormcaller" then "En rondas de 3 o más, cada baja da 18 de escudo por 7 s." else "QWER o 1–4 para habilidades   ·   Clic para moverte o atacar"
         queue.Text=if packet.queued then "Cancelar búsqueda" else "Buscar partida    "..(packet.waiting or 0).."/5"
         practice.Text=if packet.wait then "Partida en curso" elseif packet.arenaBusy then "Unirse al duelo" else "Práctica  /  1v1"
         practice.Visible=not packet.queued and not packet.trade and (packet.waiting or 0)==0

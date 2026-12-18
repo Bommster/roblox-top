@@ -4,11 +4,13 @@ local Sim=require("../src/Simulation")
 local B=require("./sparring")
 local random,act,seat,dist=B.random,B.act,B.seat,A.dist
 
+local args={...}
+local start=tonumber(args[1]) or 1
 for mode=1,2 do
  local counts={}
  for _,class in A.classes do counts[class]={n=0,k=0,d=0,zero=0,survive=0,first=0} end
  local total,finished=0,0
- for seed=1,15 do
+ for seed=start,start+14 do
  for extra=1,4 do
   local rng=random(seed*239487+extra*37109)
   local cls=table.clone(A.classes);table.insert(cls,A.classes[extra])

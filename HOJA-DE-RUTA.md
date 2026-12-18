@@ -1,6 +1,6 @@
-# Roblox TOP · Hoja de ruta del prototipo 0.6
+# Roblox TOP · Hoja de ruta del prototipo 0.13
 
-17 de diciembre de 2026 · Nombre de carpeta provisional. El título comercial queda pendiente.
+18 de diciembre de 2026 · Nombre de carpeta provisional. El título comercial queda pendiente.
 
 **Pregunta de la prueba**  
 ¿Un duelo entre dos personas en una ciudad portuaria da ganas de jugar una segunda ronda? La meta es poder comprobarlo en Studio, sin subir el proyecto ni gastar Robux.
@@ -65,6 +65,17 @@ Se generaron el lugar editable de Roblox y la práctica local. Pasaron las prueb
 - Se ajustaron los intervalos entre ataques, el alcance, la movilidad y la recuperación de vida por baja. Los controles y la IA de Rook se mantienen.
 - La práctica de Chrome comprueba que Gunslinger puede disparar, cortar el ataque, correr, revelar con R y vencer a Rook sin perder una vida. [Ver el video](docs/Kiteo-0.7.mp4) · [Consultar los resultados](docs/Balance-0.7.md).
 
-## Próxima prueba
+## 0.8 a 0.13 · Pruebas locales
 
-Probar con dos personas en Studio, alternando clases. Verificar tiempos con latencia, lectura de casteos, ventanas de interrupción y extracción bajo presión. Revisar la interfaz en un teléfono real y el guardado en una experiencia de prueba aislada. El comercio y las ventas quedan fuera de esta versión.
+| Versión | Entrega |
+| --- | --- |
+| 0.8 | Remate solar de Tidekeeper y recuperación de vida por baja. Simulador de cinco combatientes. |
+| 0.9 | Muelle 3D, inventario por clase y cola que completa cinco plazas con IA. |
+| 0.10 | Seis espacios, copias individuales, seis cofres adicionales, raridades y extracción. Mítico reservado. |
+| 0.11 | Longbow y cuatro habilidades propias de Gunslinger. |
+| 0.12 | Twin Daggers, Storm Staff y Sacred Staff con modelos y atributos propios. |
+| 0.13 | Oro de juego, mercado y comercio local con revisión y confirmación en ambas cuentas. |
+
+[Probar el intercambio](README.md) · [Ver el video](docs/Comercio-0.13.mp4) · [Consultar las pruebas de balance](docs/Balance-0.13.md)
+
+La entrega termina en 0.13. Quedan fuera el lanzamiento, las ventas con Robux y el comercio con cuentas persistentes en la nube.

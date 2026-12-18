@@ -74,6 +74,7 @@ function Sim:spawn(p)
     p.x,p.z=best[1],best[2]
     p.dx,p.dz,p.fx,p.fz=0,0,if p.x>0 then -1 else 1,0
     p.venom=nil
+    p.powerCarry,p.armorCarry=0,0
     p.interrupted=0
     p.wind,p.shield,p.ward,p.danger,p.extract,p.missed,p.found=nil,0,0,0,nil,0,0
     p.max=A.spec(p).hp+A.items[p.item].hp+(p.mods.life or 0)
@@ -104,6 +105,7 @@ function Sim:restart()
     for _,p in self.people do p.hp=0 end
     local order={}
     for id in self.people do table.insert(order,id) end
+    self.groupRound=#order>=3
     table.sort(order,function(a,b) return a>b end)
     for i,id in order do
         local p=self.people[id]
@@ -129,7 +131,7 @@ function Sim:reconcile()
     local count,solo=0,nil
     for id,p in self.people do if id>0 then count+=1;solo=p end end
     if count==0 then
-        self.people={};self.phase="waiting";self.zones={};self.practice=false
+        self.people={};self.phase="waiting";self.zones={};self.practice=false;self.filled=false
         self.events={};self.result="";self.closed=false;self.portal=nil;self.loot={}
     elseif self.phase=="results" or self.closed or self.filled then return
     elseif count==1 then
@@ -164,6 +166,9 @@ function Sim:join(id,name,class,item,gear)
     if self.people[id] or self.closed then return false end
     self:add(id,name,class,item,gear)
     self:reconcile()
+    local count=0
+    for _ in self.people do count+=1 end
+    self.groupRound=count>=3
     return true
 end
 local function cancel(p)
@@ -176,7 +181,7 @@ local function dropTarget(people,id)
         if (p.locked and p.target==id) or p.aim==id or p.nextAim==id then cancel(p) end
     end
 end
--- A portal belongs to the match. The test shortcut uses a nearby open tile.
+-- Fill only queued rounds. Bots use negative IDs and never receive inventory.
 function Sim:fill()
     self.people[0]=nil
     local n=0
@@ -190,6 +195,7 @@ function Sim:fill()
     self.filled=true
     self:treasure()
 end
+-- A portal belongs to the match. The test shortcut uses a nearby open tile.
 function Sim:openPortal(p)
     if self.phase~="fight" then return false,"Esperá el inicio de la ronda" end
     if self.portal then return true end
@@ -267,7 +273,13 @@ function Sim:target(p)
 end
 function Sim:hit(p,q,dmg)
     if q.hp<=0 or q.safe>self.time or p==q then return end
-    dmg=math.max(1,math.floor(dmg*(1+(p.mods.power or 0))*(1-(q.mods.armor or 0))+.5))
+    -- Carry fractions so small bonuses still affect short, repeated attacks.
+    local outgoing=dmg*(1+(p.mods.power or 0))+p.powerCarry
+    local impact=math.round(outgoing)
+    p.powerCarry=outgoing-impact
+    local incoming=impact*(1-(q.mods.armor or 0))+q.armorCarry
+    dmg=math.max(1,math.round(incoming))
+    q.armorCarry=incoming-dmg
     q.danger,q.extract=self.time+0.55,nil
     if q.ward>self.time then
         local absorbed=math.min(q.shield,dmg)
@@ -283,6 +295,11 @@ function Sim:hit(p,q,dmg)
         -- Award on a lethal hit only, without reviving a dead damage source.
         local recovery=A.spec(p).recovery
         if recovery and p.hp>0 then p.hp=math.min(p.max,p.hp+recovery) end
+        -- Stormcaller gets short protection against a third party in group rounds.
+        if p.class=="Stormcaller" and p.hp>0 and self.groupRound then
+            p.shield=math.max(if p.ward>self.time then p.shield else 0,18)
+            p.ward=self.time+7
+        end
         q.deaths+=1
         q.dead=self.time+3
         q.second,q.wind=nil,nil

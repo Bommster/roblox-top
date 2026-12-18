@@ -42,6 +42,11 @@ local function embark(player,u)
     end
     return false
 end
+local function available(u)
+    return docked(u) and not u.queued and not u.loading and u.ui
+end
+local market=require(script.Parent:WaitForChild("Market"))(A,Inventory,available)
+local session={}
 local writes=0
 local function save(user)
     if not user.online then return end
@@ -86,7 +91,9 @@ local function connect(player)
     if users[player] then return end
     serial+=1
     local user={id=serial,budget=30,last=0,ui=false,profile=Inventory.read(A,nil,"u"..player.UserId),key="u"..player.UserId}
+    user.name=player.DisplayName.." #"..serial
     users[player]=user
+    if not store and session[user.key] then user.profile=session[user.key] end
     if store and player.UserId>0 then
         user.loading=true
         task.spawn(function()
@@ -100,7 +107,12 @@ Players.PlayerAdded:Connect(connect)
 for _,player in Players:GetPlayers() do connect(player) end
 Players.PlayerRemoving:Connect(function(player)
     local state=users[player]
-    if state then finish(state);match:remove(state.id);users[player]=nil end
+    if state then
+        market.cancel(state,match.time)
+        finish(state)
+        if not store then session[state.key]=state.profile end
+        match:remove(state.id);users[player]=nil
+    end
 end)
 local function launch()
     if not queueEnd then return end
@@ -125,7 +137,10 @@ cmd.OnServerEvent:Connect(function(player,op,x,z)
     local cost=if op=="go" then 2 else 1
     if user.budget<cost then return end
     user.budget-=cost
-    if op=="hello" then user.ui=true
+    if op=="hello" then user.ui=true;user.sent=nil
+    elseif op=="buy" or op=="sell" or op=="invite" or op=="cancel" or op=="accept" or op=="offer" or op=="lock" or op=="confirm" then
+        market.handle(user,op,x,z,users,now)
+    elseif user.trade then return
     elseif op=="equip" then
         if docked(user) and not user.loading and Inventory.select(A,user.profile,x,z) then user.changed=true end
     elseif op=="queue" then
@@ -172,9 +187,27 @@ local function send()
         for _,e in match.events do
             if shown(e.actor) and (e.kind=="kill" or shown(e.other)) then table.insert(events,e) end
         end
-        out:FireClient(player,{id=user.id,phase=match.phase,practice=match.practice,t=t,
+        local trade,peers
+        if docked(user) then
+            trade=market.view(user,t)
+            if not trade and not user.online then
+                peers={}
+                for _,v in users do
+                    if user~=v and available(v) and not v.online and not v.trade then table.insert(peers,{id=v.id,name=v.name}) end
+                end
+                table.sort(peers,function(a,b)return a.id<b.id end)
+            end
+        end
+        local profile
+        if docked(user) and not user.loading then
+            if user.sent~=user.profile.rev or user.sentAt+2<=t then
+                profile=user.profile;user.sent=profile.rev;user.sentAt=t
+            end
+        else user.sent=nil end
+        out:FireClient(player,{id=user.id,trade=trade,peers=peers,
+            notice=if user.noticeEnd and user.noticeEnd>t then user.notice else nil,phase=match.phase,practice=match.practice,t=t,
             finish=match.untilTime,round=match.round,actors=list,fx=events,zones=match.zones,
-            profile=if docked(user) then user.profile else nil,
+            profile=profile,
             queued=user.queued,waiting=queueSize(),queueEnd=queueEnd,arenaBusy=not free(),
             loading=user.loading,sandbox=sandbox,
             storage=if user.loading then "Cargando…" elseif user.failed then "Error al guardar" elseif user.saving then "Guardando…" elseif user.online then "Guardado en Roblox" else "Solo esta sesión",

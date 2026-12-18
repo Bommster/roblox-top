@@ -19,7 +19,7 @@ local function check(object,path)
 end
 check(client.Motion,"Motion");check(shared.Arena,"Arena");check(client.Play,"Play.client");check(client.Look,"Look")
 check(client.HUD,"HUD");check(server.Simulation,"Simulation");check(server.Game,"Game.server")
-check(server.Inventory,"Inventory")
+check(server.Inventory,"Inventory");check(server.Market,"Market");check(client.Dock,"Dock")
 local data={stage={},rigs={},arena={classes=A.classes,items=A.items,channel=A.channel,lives=A.lives,keys=A.keys,skillPad=A.skillPad,cursor=A.cursor},cover=A.cover,flask=A.Gunslinger.skills[4],width=A.width,depth=A.depth}
 local function shape(p)
     local arr={p.CFrame:GetComponents()}

@@ -1,9 +1,17 @@
 -- Local solo test driver. The production simulation and Arena load before this function.
 local function buildPractice(A,Sim)
     local s=Sim.new()
+    local function gear(encoded)
+        if not encoded or encoded=="" then return nil end
+        local out={}
+        local ids=encoded:split(",")
+        for i,slot in A.slots do out[slot]=tonumber(ids[i]) end
+        return out
+    end
+    local function style(p) return if A.spec(p)==A.Bow then "Bow" else p.class end
     local views={}
     local function pose(visuals,id,t,p)
-        return table.concat({visuals:pose(id,t,p.wind,p.class)},",")
+        return table.concat({visuals:pose(id,t,p.wind,style(p))},",")
     end
     local function pack(p)
         local a=if p then p else {x=-25,z=0,fx=1,fz=0,hp=0,max=1,kills=0,dead=0,
@@ -18,15 +26,16 @@ local function buildPractice(A,Sim)
     -- In local PvP player one owns the simulation. Filter each view before
     -- sending it to the other window, with local id 1 and opponent id 0.
     local guestMessage,guestX,guestZ
-    return function(dt,action,x,z,id,rivalClass,rivalItem,remote,u,v)
+    return function(dt,action,x,z,id,rivalClass,rivalItem,remote,u,v,leftGear,rightGear)
         id=id or 1
         local message=""
         local gx,gz=0,0
         if id==1 and table.find(A.classes,action) then
             s=Sim.new()
             views={Motion.new(),Motion.new()}
-            s:join(1,"Vos",action,x)
-            if rivalClass and rivalClass~="" then s:join(2,"Rival",rivalClass,rivalItem) end
+            s:join(1,"Vos",action,x,gear(leftGear))
+            if rivalClass and rivalClass~="" then s:join(2,"Rival",rivalClass,rivalItem,gear(rightGear)) end
+            s:treasure()
             left=0;wasHidden={}
         end
         local function apply(who,op,a,b)
@@ -69,8 +78,8 @@ local function buildPractice(A,Sim)
             local caster=s.people[raw.actor]
             local lag=0
             if caster then
-                lag=visuals:push(e,caster.class,s.time)
-                if e.kind=="skill" and e.actor==1 then message=A[caster.class].skills[e.n].name end
+                lag=visuals:push(e,style(caster),s.time)
+                if e.kind=="skill" and e.actor==1 then message=A.spec(caster).skills[e.n].name end
                 if e.kind=="reveal" and e.actor==1 then message="¡Sigilo revelado!" end
             end
             table.insert(events,table.concat({e.kind,e.actor,e.other,e.n,e.x,e.z,e.u,e.v,lag},","))
@@ -78,7 +87,7 @@ local function buildPractice(A,Sim)
         -- Keep guest actions in the event buffer until the host has seen them.
         -- Both views must consume exactly the same event batch.
         if s.practice or id==2 then table.clear(s.events) end
-        for _,a in s.zones do table.insert(zones,table.concat({a.x,a.z,a.expiry},",")) end
+        for _,a in s.zones do table.insert(zones,table.concat({a.x,a.z,a.expiry,a.radius,if a.bow then 1 else 0},",")) end
         local target=if p.locked then q else nil
         local status=A.status(p,target,s.time)
         local strokes={}
@@ -101,4 +110,4 @@ local function buildPractice(A,Sim)
             if result then result.lost else 0,p.deaths,q.out==true,A.livesLeft(p),A.livesLeft(q)
     end
 end
-return buildPractice(A,Sim)
+return buildPractice(A,Sim),localMarket(A,I,create)

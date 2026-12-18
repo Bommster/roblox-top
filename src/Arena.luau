@@ -46,7 +46,7 @@ local A = {
         {name="Dusk Compass",bonus="+22 vida · +1,5 vel.",hp=22,speed=1.5,tier="Épico",hue="DA98FF"},
     },
     Corsair={
-        weapon="Twin Sabers",recovery=30,hp=165,speed=18.5,range=6.2,delay=0.60,hit=13,
+        weapon="Twin Sabers",recovery=30,hp=165,speed=18.5,range=6.2,delay=0.64,hit=13,
         skills={
             {name="Mist Veil",wind=0.33,label="Sigilo",time=13,detail="Invisible 2,4 s. Clic en el rival rompe el sigilo."},
             {name="Cross Rush",wind=0.4,label="Aturdir",time=8,range=7,damage=10,stun=0.6,detail="Dos tajos que aturden durante 0,6 s."},
@@ -55,10 +55,10 @@ local A = {
         }
     },
     Gunslinger={
-        weapon="Flintlock",recovery=18,hp=135,speed=16,range=30,delay=0.82,hit=14,
+        weapon="Flintlock",recovery=18,hp=135,speed=16,range=30,delay=0.79,hit=14,
         skills={
             {name="Chain Shot",wind=0.37,label="Frenar",time=8,range=31,damage=10,detail="Reduce el movimiento un 48 % por 2 s."},
-            {name="Powder Seal",wind=0.43,label="Silencio",time=11,range=26,damage=9,detail="Silencia y debilita los básicos durante 1,6 s."},
+            {name="Powder Seal",wind=0.43,label="Silencio",time=11,range=30,damage=9,detail="Silencia y debilita los básicos durante 1,6 s."},
             {name="Deadeye",wind=0.77,label="Precisión",time=6.5,range=36,damage=29,detail="Disparo potente de largo alcance."},
             {name="Fire Flask",wind=0.47,label="Fuego",ground=true,time=12,range=26,radius=6,duration=3,
                 damage=8,burn=6,interval=0.5,detail="Al piso. Revela en radio 6 durante 3 s. Alcance 26."},
@@ -74,7 +74,7 @@ local A = {
         }
     },
     Tidekeeper={
-        weapon="Sun Staff",recovery=20,hp=156,speed=18.5,range=24,delay=0.80,hit=13,
+        weapon="Sun Staff",recovery=20,hp=156,speed=18.5,range=24,delay=0.82,hit=13,
         skills={
             {name="Mending Tide",wind=0.6,label="Sanar",time=10,aid=26,detail="Cura 32. Shift + Q y clic cura 34 a otro."},
             {name="Reef Ward",wind=0.37,label="Escudo",time=12,aid=26,detail="Absorbe 25 de daño por 4 s. Shift + W y clic para darlo."},
@@ -169,21 +169,21 @@ local function variant(class,name,desc)
     return v
 end
 A.Bow=variant("Gunslinger","Longbow","Más alcance, veneno y lluvia de flechas. Sin silencio.")
-A.Bow.hit,A.Bow.range,A.Bow.delay=15,33,1.02
+A.Bow.hit,A.Bow.range,A.Bow.delay=16,32,.875
 A.Bow.skills={
-    {name="Twin Arrow",wind=.47,time=7,range=34,damage=10,label="Doble",detail="Dos flechas de 10 con 0,2 s de intervalo."},
-    {name="Frost Arrow",wind=.5,time=9,range=32,damage=11,label="Hielo",detail="11 de daño. Frena un 48 % por 2 s."},
-    {name="Venom Shot",wind=.6,time=8,range=34,damage=8,label="Veneno",detail="8 de impacto y 5 por segundo durante 4 s."},
+    {name="Twin Arrow",wind=.4,time=7,range=34,damage=10,label="Doble",detail="Dos flechas de 10 con 0,2 s de intervalo."},
+    {name="Frost Arrow",wind=.37,time=9,range=32,damage=11,label="Hielo",detail="11 de daño. Frena un 48 % por 2 s."},
+    {name="Venom Shot",wind=.54,time=8,range=34,damage=8,label="Veneno",detail="8 de impacto y 5 por segundo durante 4 s."},
     {name="Arrow Rain",ground=true,wind=.74,time=13,range=32,radius=7,duration=2.5,interval=.5,damage=7,burn=5,
         label="Lluvia",detail="Al piso. Revela y daña por 2,5 s. Radio 7."}
 }
-local knives=variant("Corsair","Twin Daggers","Más rápidas y cortas. Alcance 5,1 y 0,49 s entre golpes.")
-knives.hit,knives.range,knives.delay=10,5.1,.49
-local storm=variant("Stormcaller","Storm Staff","Skyfall más potente y +2 de alcance básico. Básicos más débiles.")
-storm.range,storm.hit=26.7,14
-storm.skills[3].damage=36;storm.skills[3].detail="36 de daño. Suma 8 contra un rival lento."
-local sacred=variant("Tidekeeper","Sacred Staff","Cura y escudo reforzados a cambio de 2 de daño básico.")
-sacred.hit=11
+local knives=variant("Corsair","Twin Daggers","Más rápidas y cortas. Alcance 5,6 y 0,47 s entre golpes.")
+knives.hit,knives.range,knives.delay=10,5.6,.47
+local storm=variant("Stormcaller","Storm Staff","Skyfall más potente y +1 de alcance básico. Básicos más débiles.")
+storm.range,storm.hit=25.7,14
+storm.skills[3].damage=40;storm.skills[3].detail="40 de daño. Suma 8 contra un rival lento."
+local sacred=variant("Tidekeeper","Sacred Staff","Cura y escudo reforzados a cambio de 1 de daño básico.")
+sacred.hit=12
 sacred.skills[1].detail="Cura 37. Shift + Q y clic cura 39 a otro."
 sacred.skills[2].detail="Escudo de 30 durante 4 s. Shift + W para darlo."
 A.variants={Longbow=A.Bow,["Twin Daggers"]=knives,["Storm Staff"]=storm,["Sacred Staff"]=sacred}
