@@ -56,7 +56,7 @@ end
 
 function Sim.new()
     return setmetatable({people={},phase="waiting",time=0,untilTime=0,round=0,
-        events={},zones={},loot={},result="",practice=false},Sim)
+        events={},zones={},loot={},result="",practice=false,closed=false},Sim)
 end
 function Sim:emit(kind,a,b,n,point)
     table.insert(self.events,{kind=kind,actor=a.id,other=if b then b.id else a.id,n=n or 0,
@@ -93,6 +93,7 @@ function Sim:add(id,name,class,item)
 end
 function Sim:restart()
     self.round+=1
+    self.closed=false
     self.portal,self.loot=nil,{}
     for _,site in A.chests do table.insert(self.loot,{x=site[1],z=site[2],item=site[3]}) end
     self.phase="ready"
@@ -104,7 +105,7 @@ function Sim:restart()
     table.sort(order,function(a,b) return a>b end)
     for i,id in order do
         local p=self.people[id]
-        p.kills,p.deaths=0,0
+        p.kills,p.deaths,p.out,p.receipt,p.settled=0,0,nil,nil,nil
         self:spawn(p)
         -- Start the first duel at opposite ends of the same clear lane.
         if i<=2 then
@@ -118,8 +119,8 @@ function Sim:reconcile()
     for id,p in self.people do if id~=0 then count+=1;solo=p end end
     if count==0 then
         self.people={};self.phase="waiting";self.zones={};self.practice=false
-        self.events={};self.result=""
-    elseif self.phase=="results" then return
+        self.events={};self.result="";self.closed=false;self.portal=nil;self.loot={}
+    elseif self.phase=="results" or self.closed then return
     elseif count==1 then
         self.practice=true
         self.people[0]=nil
@@ -146,10 +147,9 @@ end
 function Sim:join(id,name,class,item)
     if id==0 or not A.validGear(class,item) then return false end
     if self.phase=="results" then
-        self.people={};self.phase="waiting";self.practice=false
+        self.people={};self.phase="waiting";self.practice=false;self.closed=false
     end
-    if self.people[id] then return false end
-    for _,v in self.people do if v.out then return false end end
+    if self.people[id] or self.closed then return false end
     self:add(id,name,class,item)
     self:reconcile()
     return true
@@ -186,16 +186,18 @@ function Sim:openPortal(p)
     return true
 end
 function Sim:bank(p,success)
-    if p.out or p.id==0 then return end
-    p.receipt={won=success,items=if success then table.clone(p.bag) else {},kills=p.kills,
+    local eliminated=A.livesLeft(p)==0
+    if p.out or (p.id==0 and not eliminated) then return end
+    self.closed=true
+    p.receipt={won=success,eliminated=eliminated,items=if success then table.clone(p.bag) else {},kills=p.kills,
         lost=if success then 0 else #p.bag,deaths=p.deaths}
     p.out,p.hp,p.wind,p.extract,p.moving=true,0,nil,nil,false
+    p.second,p.dead,p.hide=nil,0,0
     p.bag={}
     cancel(p)
     dropTarget(self.people,p.id)
-    for i=#self.zones,1,-1 do
-        if self.zones[i].owner==p.id then table.remove(self.zones,i) end
-    end
+    -- A lethal burn can resolve while the zone list is being iterated.
+    -- The step removes abandoned zones after all damage has resolved.
 end
 function Sim:collect(p)
     if p.id==0 or p.hp<=0 then return end
@@ -256,11 +258,15 @@ function Sim:hit(p,q,dmg)
         q.dead=self.time+3
         q.second,q.wind=nil,nil
         for _,item in q.bag do table.insert(self.loot,{x=q.x,z=q.z,item=item}) end
-        q.bag={}
-        cancel(q)
-        q.moving=false
         self:emit("kill",p,q)
-        dropTarget(self.people,q.id)
+        if A.livesLeft(q)==0 then
+            self:bank(q,false)
+        else
+            q.bag={}
+            cancel(q)
+            q.moving=false
+            dropTarget(self.people,q.id)
+        end
     end
 end
 -- Fire is an area test, independent of target selection or enemy visibility.
@@ -352,12 +358,12 @@ function Sim:release(p)
             p.follow,p.locked=false,false
             dropTarget(self.people,p.id)
         elseif i==2 then
-            q.stun=t+0.85
+            q.stun=t+skill.stun
             interrupt(q,t)
             p.second={victim=q,t=t+0.16}
             p.cast=t+0.24
-        elseif i==3 and p.rage>t then bonus=9
-        elseif i==4 then p.rage=t+4 end
+        elseif i==3 and p.rage>t then bonus=skill.bonus
+        elseif i==4 then p.rage=t+skill.duration end
     elseif p.class=="Gunslinger" then
         if i==1 then q.slow=t+2
         elseif i==2 then q.mute=t+1.6;interrupt(q,t) end
@@ -383,7 +389,7 @@ function Sim:release(p)
         if i==1 then ally.hp=math.min(ally.max,ally.hp+34)
         elseif i==2 then ally.ward=t+4;ally.shield=25
         elseif i==3 then q.slow=t+1.6
-        elseif i==4 then p.slow=0;p.rage=t+3 end
+        elseif i==4 then p.slow=0;p.rage=t+skill.duration end
     end
     if skill.damage then self:hit(p,q,skill.damage+bonus) end
 end
@@ -454,7 +460,7 @@ function Sim:basic(p)
     p.safe=0
     p.streak=(p.streak+1)%4
     local crit=p.streak==0
-    p.attack=t+base.delay*(if p.rage>t then 0.58 else 1)
+    p.attack=t+A.basicDelay(p,t)
     self:emit("swing",p,q,if crit then 1 else 0)
     self:hit(p,q,base.hit+(if crit then 7 else 0)-(if p.mute>t then 4 else 0))
 end
@@ -539,7 +545,7 @@ function Sim:advance(p,dt)
     if p.wind then return end
     local dx,dz=p.dx,p.dz
     local base=A[p.class]
-    local delta=(base.speed+A.items[p.item].speed)*dt*(if p.slow>t then 0.52 else 1)*(if p.rage>t then 1.22 else 1)
+    local delta=(base.speed+A.items[p.item].speed)*dt*(if p.slow>t then 0.52 else 1)*(if p.rage>t then base.skills[4].haste or 1 else 1)
     if #p.path>0 then
         local goal=p.path[1]
         dx,dz=goal.x-p.x,goal.z-p.z
@@ -569,9 +575,20 @@ function Sim:advance(p,dt)
 end
 function Sim:checkEnd()
     if self.phase~="fight" then return end
-    for _,p in self.people do if p.id~=0 and not p.out then return end end
+    local humans,remaining,extracted=0,0,false
+    for _,p in self.people do
+        if not p.out then
+            remaining+=1
+            if p.id~=0 then humans+=1 end
+        elseif p.receipt and p.receipt.won then extracted=true end
+    end
+    if humans>0 then
+        -- The last survivor can bank their loot without waiting four minutes.
+        if remaining==1 and self.closed and not self.portal then self:openPortal() end
+        return
+    end
     self.phase="results"
-    self.result="Extracción completa"
+    self.result=if extracted then "Extracción completa" else "Sin vidas"
     self.zones={}
 end
 function Sim:step(dt)
@@ -598,7 +615,7 @@ function Sim:step(dt)
     for i=#self.zones,1,-1 do
         local area=self.zones[i]
         local owner=self.people[area.owner]
-        if not owner then table.remove(self.zones,i);continue end
+        if not owner or owner.out then table.remove(self.zones,i);continue end
         local burn=area.remaining>0 and t+1e-7>=area.nextTick
         if burn then
             area.nextTick+=flask.interval
@@ -609,8 +626,16 @@ function Sim:step(dt)
     end
     for _,p in self.people do self:advance(p,dt) end
     -- Also catch entry and stealth on the same simulation tick, between burns.
-    for _,zone in self.zones do self:firePulse(zone,self.people[zone.owner],nil) end
+    for _,zone in self.zones do
+        local owner=self.people[zone.owner]
+        if not owner.out then self:firePulse(zone,owner,nil) end
+    end
     for _,p in self.people do self:collect(p) end
+    if self.closed then
+        for i=#self.zones,1,-1 do
+            if self.people[self.zones[i].owner].out then table.remove(self.zones,i) end
+        end
+    end
     self:checkEnd()
 end
 return Sim

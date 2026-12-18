@@ -59,7 +59,7 @@ async function run(){
        if(j>=62&&j<79)await page.mouse.move(699-(j-61)*6.5,330)
        if(j===84)await floor(588,330)
        if(j===88)await page.mouse.move(840,460)
-       const data=await step(1/30,j===5?'f':undefined)
+       const data=await step(1/30,j===5?'r':undefined)
        if([5,24,59,75,83,84,97,165].includes(j))console.log('flask',j,...data)
        if(j===24){
          assert(data[0].includes('Fuera de alcance'))
@@ -90,8 +90,8 @@ async function run(){
    for(let j=0;j<12;j++)await step(.155)
    const seen=new Set()
    const label=gun?'gun':'blade'
-   const keys=gun?{0:'q',35:'e',69:'r',108:'f'}:{2:'f',12:'q',41:'e',65:'r'}
-   const clicks=gun?[6,23,41,59,76,104]:[29,49,73]
+   const keys=gun?{0:'q',35:'w',69:'3',108:'4'}:{2:'r',12:'1',49:'2',78:'e'}
+   const clicks=gun?[6,23,41,59,76,104]:[29,58,86]
    const retreat=gun?[27,63,106]:[]
    let hits=0,confirmed=0,stopped=0
    for(let j=0;j<177;j++){

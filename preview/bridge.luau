@@ -97,8 +97,8 @@ local function buildPractice(A,Sim)
         return s.phase,time,s.untilTime,pack(p),pack(if hidden then nil else q),table.concat(events,"|"),table.concat(zones,"|"),status,s.result,
             pose(visuals,1,time,p),pose(visuals,0,time,q),table.concat(strokes,"|"),message,p.pending or 0,p.locked,p.attack,p.buffer or 0,gx,gz,hidden,q.kills,
             table.concat(loot,"|"),if s.portal then s.portal.x..","..s.portal.z else "",table.concat(p.bag,","),
-            if result then (if result.won then "won" else "lost") else "",if result then table.concat(result.items,",") else "",
-            if result then result.lost else 0,p.deaths,q.out==true
+            if result then (if result.won then "won" elseif result.eliminated then "eliminated" else "lost") else "",if result then table.concat(result.items,",") else "",
+            if result then result.lost else 0,p.deaths,q.out==true,A.livesLeft(p),A.livesLeft(q)
     end
 end
 return buildPractice(A,Sim)

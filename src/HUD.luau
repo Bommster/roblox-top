@@ -44,7 +44,7 @@ local function align(f,ax,ay,dx,dy)
 end
 local bold=Enum.Font.GothamBold
 local black=Enum.Font.GothamBlack
-local keys={"Q","E","R","F"}
+local keys=A.keys
 function HUD.new(player,cmd,touch)
     local self={}
     local screen=Instance.new("ScreenGui")
@@ -65,8 +65,10 @@ function HUD.new(player,cmd,touch)
         value.TextXAlignment=Enum.TextXAlignment.Right
         local gutter=panel(top,x,31,210,8,"34485B",4)
         local fill=panel(gutter,0,0,210,8,if i==1 then green else red,4)
-        local sub=text(top,x,44,210,18,"",12,soft)
-        hpBars[i]={name=name,fill=fill,value=value,sub=sub}
+        local sub=text(top,x,44,148,18,"",12,soft)
+        local lives=text(top,x+148,44,62,18,"",12,if i==1 then green else red,bold)
+        lives.TextXAlignment=Enum.TextXAlignment.Right
+        hpBars[i]={name=name,fill=fill,value=value,sub=sub,lives=lives}
     end
     local clock=center(text(top,230,6,136,32,"05:00",26,amber,black))
     local mode=center(text(top,228,38,140,24,"PRÁCTICA",12,soft,bold))
@@ -137,6 +139,19 @@ function HUD.new(player,cmd,touch)
     local overlay=Instance.new("ScreenGui")
     overlay.IgnoreGuiInset=true;overlay.ResetOnSpawn=false;overlay.DisplayOrder=8
     overlay.Name="CombatPointer";overlay.Parent=screen.Parent
+    local arrow=panel(overlay,0,0,30,30)
+    arrow.BackgroundTransparency=1;arrow.Visible=false;arrow.Name="MoveCursor"
+    for y,row in A.cursor.rows do
+        local x=1
+        while x<=#row do
+            local token=row:sub(x,x)
+            local last=x
+            while row:sub(last+1,last+1)==token do last+=1 end
+            local paint=A.cursor.palette[token]
+            if paint then panel(arrow,(x-1)*2,(y-1)*2,2*(last-x+1),2,paint) end
+            x=last+1
+        end
+    end
     local pointer=panel(overlay,0,0,36,36)
     pointer.BackgroundTransparency=1;pointer.Visible=false
     local tip=panel(pointer,-46,39,128,22,navy,7)
@@ -155,14 +170,16 @@ function HUD.new(player,cmd,touch)
     function self:pointer(pt,over)
         local show=pt~=nil and (over or self.armed~=nil)
         pointer.Visible=show
-        if not show then return false end
+        arrow.Visible=pt~=nil and not show
+        if arrow.Visible then arrow.Position=pos(pt.X-1,pt.Y-1) end
+        if not show then return arrow.Visible end
         pointer.Position=pos(pt.X-18,pt.Y-18)
         local aim=self.armed~=nil
         for _,bar in cross do
             bar.BackgroundColor3=col(if self:ground() and self.fireReason then red elseif aim then amber else ink)
             bar.Parent.Guard.Visible=not aim
         end
-        hint.TextColor3=col(if self:ground() and self.fireReason then red elseif aim then amber else red)
+        hint.TextColor3=col(if self:ground() and self.fireReason then red elseif aim and over and not self:ground() then green elseif aim then amber else red)
         hint.Text=if aim then A[self.me.class].skills[self.armed].name else (if self.packet.target and self.packet.target~=-1 then "Atacando" else "Atacar")
         return true
     end
@@ -171,7 +188,7 @@ function HUD.new(player,cmd,touch)
     local menu=panel(shade,0,0,692,524,navy,16)
     align(menu,0.5,0.5,0,0)
     local menuScale=scale(menu)
-    text(menu,25,14,480,20,"MUELLE    /    PREPARACIÓN     ·     5 MIN",12,green,bold)
+    text(menu,25,14,375,20,"MUELLE   /   5 MIN   ·   "..A.lives.." VIDAS",12,green,bold)
     local saved=text(menu,403,14,262,20,"",12,soft)
     saved.TextXAlignment=Enum.TextXAlignment.Right
     local summary=panel(menu,24,44,644,62,card,10)
@@ -200,7 +217,7 @@ function HUD.new(player,cmd,touch)
             elseif token~=i and item.hue then b.TextColor3=col(item.hue) end
         end
         for i,sk in c.skills do
-            moveNames[i].Text=keys[i].."   "..sk.name.."   ·   "..string.format("%.2f s",sk.wind)
+            moveNames[i].Text=keys[i].." / "..i.."   "..sk.name.."   ·   "..string.format("%.2f s",sk.wind)
             descs[i].Text=sk.detail
         end
     end
@@ -304,27 +321,40 @@ function HUD.new(player,cmd,touch)
                 if not initialized then token,chosen=profile.item,profile.class;initialized=true end
                 local last=profile.last
                 if last then
-                    title.Text=(if last.won then "Extracción completa" else "Tiempo agotado").."    ·    "..last.kills.." bajas    /    "..last.deaths.." caídas"
+                    title.Text=(if last.won then "Extracción completa" elseif last.eliminated then "Sin vidas" else "Tiempo agotado").."    ·    "..last.kills.." bajas    /    "..last.deaths.." caídas"
                     local names={}
                     for _,id in last.items do table.insert(names,A.items[id].name) end
-                    haul.Text=if not last.won then "Botín perdido al cierre  ·  "..last.lost elseif #names>0 then table.concat(names,"  ·  ") else "Volviste sin botín."
+                    haul.Text=if last.eliminated then "Perdiste tu última vida. Tu equipo sigue en el muelle." elseif not last.won then "Botín perdido al cierre  ·  "..last.lost elseif #names>0 then table.concat(names,"  ·  ") else "Volviste sin botín."
                 end
                 refresh()
             end
             saved.Text=packet.storage or ""
             enter.Text=if packet.loading then "Cargando inventario…" elseif packet.wait then "Esperando al resto  ·  "..math.max(0,math.ceil(packet.finish-now)).." s" else "Entrar al puerto"
-            foot.Text="A solas practicás contra Rook. Con dos jugadores empieza el PvP."
+            foot.Text="Practicá contra Rook (IA) o jugá contra otra persona. Habilidades con QWER o 1–4."
             return
         end
-        local function health(idx,a)
-            local f=hpBars[idx]
-            f.name.Text=if a then a.name else "Sin objetivo"
-            f.value.Text=if a then tostring(a.hp).." / "..a.max else ""
-            f.fill.Size=UDim2.fromScale(if a then a.hp/a.max else 0,1)
-            f.sub.Text=if a then a.class.."   ·   "..a.kills.." bajas" else "Seleccioná un rival"
+        -- The opponent's public lives remain visible in a duel, even when hidden.
+        local rival,summary=enemy,nil
+        if #packet.ranking==2 then
+            for _,v in packet.ranking do if v.id~=me.id then summary=v end end
+            for _,v in packet.actors do if v.id~=me.id then rival=v end end
         end
-        health(1,me);health(2,enemy)
-        local period=A[me.class].delay*(if me.rage>now then 0.58 else 1)
+        local function health(idx,a,record)
+            local f=hpBars[idx]
+            local public=a or record
+            local lives=public and A.livesLeft(public)
+            f.name.Text=if public then public.name else "Sin objetivo"
+            f.value.Text=if not public then "" elseif lives==0 then "Fuera" elseif public.out then "En muelle" elseif not a then "Sigilo" else tostring(a.hp).." / "..a.max
+            f.fill.Size=UDim2.fromScale(if a then a.hp/a.max else 0,1)
+            f.sub.Text=if public then public.class.." · "..public.kills.." bajas" else "Seleccioná un rival"
+            f.lives.Text=if lives then lives.."/"..A.lives.." vidas" else ""
+        end
+        health(1,me)
+        health(2,rival,summary)
+        help.Visible=self.live
+        strip.Visible=me.hp>0
+        gate.Visible=me.hp>0
+        local period=A.basicDelay(me,now)
         meter.Visible=(enemy~=nil or (packet.attack or 0)+0.28>now) and self.live
         fill.Size=UDim2.fromScale(math.clamp(1-((packet.attack or 0)-now)/period,0,1),1)
         updateChart(packet,me)
@@ -353,13 +383,13 @@ function HUD.new(player,cmd,touch)
         banner.Size=pos(385,if switch.Visible then 130 else 82)
         if phase=="ready" then
             headline.Text="En guardia   ·   "..sec
-            note.Text="Recogé cofres y extraé el botín antes del cierre."
+            note.Text=A.lives.." vidas por jugador. Salí con el botín a tiempo."
         elseif phase=="results" then
             headline.Text=packet.result
             note.Text=me.kills.." bajas   /   "..me.deaths.." caídas     ·     Revancha en "..sec.." s"
         elseif me.hp<=0 then
             headline.Text="Volvés en "..math.max(0,math.ceil(me.dead-now)).." s"
-            note.Text="Soltaste el botín. Conservás tu equipo."
+            note.Text=if A.livesLeft(me)==1 then "Última vida. Extraé el botín a tiempo." else "Te quedan "..A.livesLeft(me).." vidas. Conservás tu equipo."
         end
         me.pending=packet.pending;me.buffer=packet.buffer;me.follow=packet.follow
         local state=A.status(me,enemy,now)
@@ -377,8 +407,9 @@ function HUD.new(player,cmd,touch)
         elseif enemy and self.hitAt and now-self.hitAt<0.22 then help.Text="¡Golpe!"
         elseif os.clock()<msgEnd then help.Text=msg
         elseif me.stun>now or me.mute>now or me.hide>now or me.pending then help.Text=state
+        elseif summary and summary.out and not me.moving then help.Text=if A.livesLeft(summary)==0 then "Rival eliminado · salí por el portal" else "Tu rival ya extrajo · buscá el portal"
         elseif packet.practice and me.class=="Gunslinger" and #packet.actors==1 and #packet.ranking>1 then
-            help.Text=if (packet.cd[4] or 0)>now then "Rook en sigilo" else "Rook en sigilo · F y tocá el piso para revelarlo"
+            help.Text=if (packet.cd[4] or 0)>now then "Rook en sigilo" else "Rook en sigilo · R y tocá el piso para revelarlo"
         elseif not enemy then
             help.Text=if me.moving then state elseif touch then "Tocá el piso para correr o al rival para atacar" else "Clic en el piso para correr   /   Clic en el rival para atacar"
         else

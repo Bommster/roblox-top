@@ -162,3 +162,34 @@ events:Fire(a,"join","Tidekeeper",3)
 tick(1)
 assert(find(a).max==158 and find(a).class=="Tidekeeper")
 print("PASS simulated storage: live portal blocked, retry, read failure, extraction, reconnect, equip")
+-- Complete an actual 5-life match solely through the two players' remotes.
+server()
+players.PlayerAdded:Fire(b)
+events:Fire(a,"join","Corsair",1)
+events:Fire(b,"join","Gunslinger",2)
+tick(80)
+for death=1,5 do
+    events:Fire(a,"focus",inbox[b].id)
+    for _=1,360 do
+        tick(1)
+        if find(b).hp==0 then break end
+    end
+    assert(find(b).deaths==death and find(b).lives==5-death and find(a).lives==5)
+    if death<5 then
+        tick(80)
+        assert(find(b).hp>0 and not inbox[b].docked)
+    end
+end
+assert(inbox[b].docked and inbox[b].wait and inbox[b].profile.last.eliminated)
+assert(find(b).hp==0 and inbox[a].portal and not inbox[a].docked)
+events:Fire(b,"join","Tidekeeper",1)
+tick(60)
+assert(inbox[b].docked and find(b).class=="Gunslinger")
+local gate=inbox[a].portal
+events:Fire(a,"go",gate.x,gate.z)
+tick(200)
+assert(inbox[a].profile.last.won and not inbox[b].wait and inbox[b].profile.last.eliminated)
+events:Fire(b,"join","Tidekeeper",1)
+tick(1)
+assert(find(b).lives==5 and find(b).class=="Tidekeeper" and not inbox[b].docked)
+print("PASS fifth death through player commands, waiting at the dock, last survivor extracts, fresh lives")

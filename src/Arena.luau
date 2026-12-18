@@ -1,6 +1,28 @@
 -- Stable shared data. World coordinates are X/Z, water is outside the quay.
 local A = {
     width=64, depth=46, radius=1.45, seconds=300, tick=1/30, readyTime=5, resultsTime=10,
+    lives=5,skillPad=14,keys={"Q","W","E","R"},
+    -- Pixel art shared by both clients. The tip is the mouse hotspot.
+    cursor={
+        palette={n="081924",w="FFF8D6",g="FFC865",t="63FFE1",a="168E94",d="064C5E"},
+        rows={
+            "nn",
+            "nwnn",
+            "nwwwnn",
+            "nwtwwwnn",
+            ".nwttwwwnn",
+            ".nwatttwwgnn",
+            ".nwattatttggnn",
+            "..nwatdaattgggn",
+            "..nwattndnnnnn",
+            "..nwatdnwn",
+            "...nwadnggn",
+            "...nwdn.nggn",
+            "...ngdn..nggn",
+            "....gn....nggn",
+            "....n......nn",
+        },
+    },
     spawns={{-52,0},{52,0},{0,-39},{0,39},{-52,-37},{52,37},{-52,37},{52,-37}},
     -- center X, center Z, size X and size Z. These rectangles generate the map
     -- and are also used for collision, visibility and the bot's navigation grid.
@@ -24,12 +46,12 @@ local A = {
         {name="Dusk Compass",bonus="+22 vida · +1,5 vel.",hp=22,speed=1.5,tier="Épico",hue="DA98FF"},
     },
     Corsair={
-        weapon="Twin Sabers",hp=165,speed=18.5,range=6.2,delay=0.48,hit=14,
+        weapon="Twin Sabers",hp=165,speed=18.5,range=6.2,delay=0.53,hit=13,
         skills={
             {name="Mist Veil",wind=0.33,label="Sigilo",time=13,detail="Invisible 2,4 s. Clic en el rival rompe el sigilo."},
-            {name="Cross Rush",wind=0.4,label="Aturdir",time=8,range=7,damage=10,detail="Dos tajos que aturden durante 0,85 s."},
-            {name="Gale Cut",wind=0.53,label="Corte",time=5,range=24,damage=28,detail="Corte a distancia. Con Flurry causa más daño."},
-            {name="Flurry",wind=0.3,label="Furia",time=12,detail="Ataques más rápidos y más velocidad por 4 s."},
+            {name="Cross Rush",wind=0.4,label="Aturdir",time=8,range=7,damage=10,stun=0.6,detail="Dos tajos que aturden durante 0,6 s."},
+            {name="Gale Cut",wind=0.53,label="Corte",time=5,range=24,damage=28,bonus=6,detail="Corte de 28 de daño. Con Flurry suma 6."},
+            {name="Flurry",wind=0.3,label="Furia",time=12,duration=3.5,cadence=0.68,haste=1.15,detail="Acelera básicos y movimiento durante 3,5 s."},
         }
     },
     Gunslinger={
@@ -55,12 +77,19 @@ local A = {
         weapon="Sun Staff",hp=146,speed=16.5,range=25,delay=0.74,hit=13,
         skills={
             {name="Mending Tide",wind=0.6,label="Sanar",time=10,aid=26,detail="Cura 34 de vida. Shift + Q y clic para curar a otro."},
-            {name="Reef Ward",wind=0.37,label="Escudo",time=12,aid=26,detail="Absorbe 25 de daño por 4 s. Shift + E y clic para darlo."},
+            {name="Reef Ward",wind=0.37,label="Escudo",time=12,aid=26,detail="Absorbe 25 de daño por 4 s. Shift + W y clic para darlo."},
             {name="Sun Lance",wind=0.53,label="Lanza",time=5,range=30,damage=24,detail="Lanza de luz que causa 24 de daño y frena 1,6 s."},
-            {name="Fair Wind",wind=0.33,label="Viento",time=11,detail="Limpia el freno y acelera movimiento y básicos 3 s."},
+            {name="Fair Wind",wind=0.33,label="Viento",time=11,duration=3,cadence=0.58,haste=1.22,detail="Limpia el freno y acelera movimiento y básicos 3 s."},
         }
     }
 }
+function A.basicDelay(player,t)
+    local class=A[player.class]
+    return class.delay*(if player.rage>t then class.skills[4].cadence or 1 else 1)
+end
+function A.livesLeft(p)
+    return math.max(0,A.lives-(p.deaths or 0))
+end
 function A.validGear(class,item)
     return table.find(A.classes,class)~=nil and type(item)=="number" and item==item and A.items[item]~=nil
 end

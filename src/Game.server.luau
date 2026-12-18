@@ -112,11 +112,10 @@ local function send()
     local states={}
     for id,p in match.people do
         states[id]={id=id,name=p.name,class=p.class,x=p.x,z=p.z,fx=p.fx,fz=p.fz,hp=p.hp,max=p.max,
-            kills=p.kills,deaths=p.deaths,dead=p.dead,moving=p.moving,safe=p.safe,stun=p.stun,
+            kills=p.kills,deaths=p.deaths,lives=A.livesLeft(p),dead=p.dead,moving=p.moving,safe=p.safe,stun=p.stun,
             rage=p.rage,hide=p.hide,wind=p.wind,shield=p.shield,ward=p.ward,extract=p.extract,out=p.out,missed=p.missed,interrupted=p.interrupted,mute=p.mute,slow=p.slow}
     end
-    local ending=false
-    for _,p in match.people do if p.out then ending=true end end
+    local ending=match.closed
     for player,user in users do
         settle(user)
         if not user.ui then continue end
@@ -125,7 +124,7 @@ local function send()
         local function shown(id) return id==user.id or (states[id] and states[id].hide<=t) end
         for id,data in states do
             if shown(id) then table.insert(list,data) end
-            table.insert(ranking,{id=id,name=data.name,kills=data.kills,deaths=data.deaths})
+            table.insert(ranking,{id=id,name=data.name,kills=data.kills,deaths=data.deaths,lives=data.lives,out=data.out,class=data.class})
         end
         for _,e in match.events do
             if shown(e.actor) and (e.kind=="kill" or shown(e.other)) then table.insert(events,e) end

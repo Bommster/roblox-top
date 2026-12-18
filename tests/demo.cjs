@@ -5,7 +5,7 @@ const { pathToFileURL }=require('node:url')
 const path=require('node:path')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
-const folder='build/reel05'
+const folder='build/reel06'
 fs.mkdirSync(folder,{recursive:true})
 const fps=24
 let frame=0
@@ -49,6 +49,7 @@ async function main(){
     await still(22)
     await click(p,'#start')
     await countdown()
+    await p.mouse.move(555,380)
     await show(6)
     await key(p,'F1')
     await show(19)
@@ -73,7 +74,7 @@ async function main(){
     }
     for(let i=0;i<10;i++)await step(.16)
     await show(25)
-    await key(p,'r')
+    await key(p,'e')
     await target(p)
     await show(5)
     await target(q)
@@ -89,12 +90,12 @@ async function main(){
     await key(p,'q')
     await target(p)
     await show(18)
-    await key(q,'e')
+    await key(q,'w')
     await show(18)
-    await key(p,'e')
+    await key(p,'w')
     await target(p)
     await show(26)
-    fs.writeFileSync('build/reel05-count.txt',String(frame))
+    fs.writeFileSync('build/reel06-count.txt',String(frame))
     console.log('PASS filmed local duel and extraction',frame)
   }finally{await browser.close()}
 }

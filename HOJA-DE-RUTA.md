@@ -1,4 +1,4 @@
-# Roblox TOP · Hoja de ruta del prototipo 0.5
+# Roblox TOP · Hoja de ruta del prototipo 0.6
 
 17 de diciembre de 2026 · Nombre de carpeta provisional. El título comercial queda pendiente.
 
@@ -51,6 +51,13 @@ Se generaron el lugar editable de Roblox y la práctica local. Pasaron las prueb
 - Los cinco cofres y el portal aparecen en el mapa. F1 adelanta el portal en la práctica y en Studio. Se pierde la mochila al morir. El accesorio equipado se conserva.
 - El muelle permite revisar la última salida y preparar la siguiente. La práctica persiste en el navegador. El código de Roblox usa DataStore y muestra si el guardado se limita a la sesión.
 - Se verificaron combate, servidor con clientes simulados, fallos de almacenamiento simulado, reconexión, eventos del lugar compilado, práctica local y duelo entre dos ventanas de Chrome. [Ver demostración](docs/Muelle-0.5.mp4).
+
+## Versión 0.6 · Cinco vidas y ajuste de Corsair
+
+- El quinto derribo de cada personaje lo deja fuera de la ronda. La mochila cae y el equipo del muelle se mantiene. Cuando queda un sobreviviente se abre el portal para que pueda extraer.
+- QWER y 1–4 funcionan a la vez. F1 adelanta el portal en pruebas. Los ataques dirigidos tienen 14 píxeles de margen extra por lado al elegir objetivo. La flecha de movimiento, la espada y la mira indican qué hará el clic.
+- Corsair conserva vida, sigilo, velocidad base y alcance. Su básico pasó de 14 a 13 de daño y de 0,48 a 0,53 s de intervalo. Flurry dura 3,5 s y otorga un 15 % de velocidad de movimiento. Cross Rush aturde 0,6 s. La bonificación de Gale Cut con Flurry bajó de 9 a 6.
+- Con el mismo combo de Flurry, Cross Rush, Gale Cut y básicos desde 4 studs contra un blanco quieto, el daño en 4 s bajó de 183 a 152. El tiempo para hacer 160 de daño pasó de 3,57 a 4,50 s. Es una referencia para medir la apertura y queda pendiente comparar tasas de victoria entre personas.
 
 ## Próxima prueba
 

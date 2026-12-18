@@ -56,7 +56,7 @@ async function check(){
      const {height}=await page.locator('body > canvas').boundingBox()
      await page.mouse.click(b.x+b.width/2,b.y+b.height/2+height*.045)
    }
-   await p.keyboard.press('r')
+   await p.keyboard.press('3')
    await target(p)
    await p.waitForSelector('#castbar:visible')
    await target(q)

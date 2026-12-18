@@ -81,6 +81,7 @@ end)
 -- The cursor and the click share a hit test on the rendered character.
 local function pickAt(pos,pad)
     local pick,best=nil,math.huge
+    local extra=if ui.armed and not ui:ground() then A.skillPad else 0
     for _,a in snapshot.actors do
         if a.id~=mine.id and a.hp>0 and visual[a.id] then
             local at=visual[a.id].pos
@@ -92,8 +93,10 @@ local function pickAt(pos,pad)
             local width=math.max(23,height*0.51)+math.abs(top.X-foot.X)/2
             local dx=math.abs((top.X+foot.X)/2-pos.X)
             local dz=math.abs((top.Y+foot.Y)/2-pos.Y)
-            if dx<=width+pad and dz<=height*0.5+10+pad then
-                local d=dx*dx+dz*dz
+            local halfW,halfH=width+pad,height*0.5+10+pad
+            if dx<=halfW+extra and dz<=halfH+extra then
+                -- A direct click always wins over another actor's extra margin.
+                local d=dx*dx+dz*dz+(if dx>halfW or dz>halfH then 1e8 else 0)
                 if d<best then pick=a.id;best=d end
             end
         end
@@ -126,7 +129,8 @@ local function pointAt(pos,pad)
     Look.waypoint(x,z)
 end
 local key=Enum.KeyCode
-local skills={[key.Q]=1,[key.E]=2,[key.R]=3,[key.F]=4,[key.One]=1,[key.Two]=2,[key.Three]=3,[key.Four]=4}
+local skills={[key.One]=1,[key.Two]=2,[key.Three]=3,[key.Four]=4}
+for i,name in A.keys do skills[key[name]]=i end
 UIS.InputBegan:Connect(function(input,used)
     if not ui.live then return end
     if input.KeyCode==key.Escape then ui.armed=nil;return end

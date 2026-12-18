@@ -38,7 +38,7 @@ async function verify(){
         await snap('after')
         await page.mouse.click(340,340,{button:'right'})
         await page.waitForSelector('#skills .armed',{state:'detached'})
-        await page.keyboard.press('r')
+        await page.keyboard.press('e')
       }else{
         await snap('touch')
         await page.locator('#stop').tap()

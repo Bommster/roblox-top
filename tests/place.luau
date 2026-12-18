@@ -20,7 +20,7 @@ end
 check(client.Motion,"Motion");check(shared.Arena,"Arena");check(client.Play,"Play.client");check(client.Look,"Look")
 check(client.HUD,"HUD");check(server.Simulation,"Simulation");check(server.Game,"Game.server")
 check(server.Inventory,"Inventory")
-local data={stage={},rigs={},arena={classes=A.classes,items=A.items,channel=A.channel},cover=A.cover,flask=A.Gunslinger.skills[4],width=A.width,depth=A.depth}
+local data={stage={},rigs={},arena={classes=A.classes,items=A.items,channel=A.channel,lives=A.lives,keys=A.keys,skillPad=A.skillPad,cursor=A.cursor},cover=A.cover,flask=A.Gunslinger.skills[4],width=A.width,depth=A.depth}
 local function shape(p)
     local arr={p.CFrame:GetComponents()}
     for i,n in arr do arr[i]=math.round(n*10000)/10000 end
@@ -178,7 +178,7 @@ local sample={id=1,actors=fighters,fx={},zones={},ranking=fighters,phase="fight"
 incoming.fire(sample)
 render(1/30)
 assert(scene.CurrentCamera.CameraType==r.Enum.CameraType.Scriptable)
-for _,key in {"W","A","S","D","T","R"} do
+for _,key in {"A","S","D","T","F","E"} do
     input.InputBegan.fire({KeyCode=r.Enum.KeyCode[key]},false)
 end
 assert(lastAction[1]=="hello","A key sent an implicit attack or movement")
@@ -192,7 +192,7 @@ input.InputBegan.fire(click,false)
 assert(lastAction[1]=="focus" and lastAction[2]==2)
 input.InputBegan.fire({KeyCode=r.Enum.KeyCode.Q},false)
 assert(lastAction[1]=="skill" and lastAction[2]==1 and not lastAction[3])
-input.InputBegan.fire({KeyCode=r.Enum.KeyCode.E},false)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.W},false)
 input.TouchTap.fire({cursor},false)
 assert(lastAction[1]=="skill" and lastAction[2]==2 and lastAction[3]==2)
 input.InputBegan.fire({KeyCode=r.Enum.KeyCode.X},false)
@@ -200,13 +200,30 @@ assert(lastAction[1]=="focus" and lastAction[2]==false)
 local mark
 look.waypoint=function(x,z) mark={x,z} end
 cursor=r.Vector2.new(110,310)
-input.InputBegan.fire({KeyCode=r.Enum.KeyCode.R},false)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.Three},false)
 input.InputBegan.fire(click,false)
 assert(lastAction[1]=="go" and lastAction[2]==-18 and lastAction[3]==0)
 assert(mark[1]==-18 and mark[2]==0)
 cursor=r.Vector2.new(610,360)
 input.InputBegan.fire(click,false)
 assert(lastAction[1]=="focus" and lastAction[2]==2,"Ground did not cancel the aiming cursor")
+-- The mock projects the opponent at X=610 with normal half-width 32.13.
+cursor=r.Vector2.new(653,360)
+render(1/60)
+assert(input.MouseIconEnabled==false)
+input.InputBegan.fire(click,false)
+assert(lastAction[1]=="go","Basic attack was unintentionally enlarged")
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.W},false)
+input.InputBegan.fire(click,false)
+assert(lastAction[1]=="skill" and lastAction[2]==2 and lastAction[3]==2,"W lost the extra margin")
+cursor=r.Vector2.new(659,360)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.Two},false)
+input.InputBegan.fire(click,false)
+assert(lastAction[1]=="go","Click too far from enemy accepted")
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.W},false)
+input.TouchTap.fire({r.Vector2.new(665,360)},false)
+assert(lastAction[1]=="skill" and lastAction[2]==2 and lastAction[3]==2)
+cursor=r.Vector2.new(610,360)
 sample.actors={fighters[1]}
 sample.target=-1
 incoming.fire(sample)
@@ -214,11 +231,11 @@ render(1/30)
 sample.actors=fighters
 incoming.fire(sample)
 render(1/30)
--- With the cursor on a character, F still sends ground coordinates, never an id.
+-- With the cursor on a character, R still sends ground coordinates, never an id.
 input.InputBegan.fire({KeyCode=r.Enum.KeyCode.F1},false)
 sample.id=2
 incoming.fire(sample)
-input.InputBegan.fire({KeyCode=r.Enum.KeyCode.F},false)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.R},false)
 local function cursorRay(x)
     return function() return {Origin=r.Vector3.new(x,27,0),Direction=r.Vector3.new(0,-1,0)} end
 end
@@ -233,7 +250,7 @@ input.InputBegan.fire(click,false)
 assert(lastAction[1]=="flask" and lastAction[2]==8 and lastAction[3]==0)
 sample.actors={fighters[2]}
 incoming.fire(sample)
-input.InputBegan.fire({KeyCode=r.Enum.KeyCode.F},false)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.Four},false)
 scene.CurrentCamera.ViewportPointToRay=cursorRay(3)
 render(1/30)
 input.TouchTap.fire({cursor},false)
@@ -248,7 +265,7 @@ incoming.fire(sample)
 input.InputBegan.fire({KeyCode=r.Enum.KeyCode.Q},false)
 assert(lastAction[1]=="skill" and lastAction[2]==1 and lastAction[3]==nil)
 shift=true
-input.InputBegan.fire({KeyCode=r.Enum.KeyCode.E},false)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.Two},false)
 input.InputBegan.fire(click,false)
 assert(lastAction[1]=="skill" and lastAction[2]==2 and lastAction[3] and lastAction[3]~=4)
-print("PASS client startup, camera, click targeting, touch, no WASD/T, stealth, F1 and Shift support (mock services)")
+print("PASS client startup, QWER and numeric shortcuts, click margin, touch, stealth, F1 and Shift support (mock services)")

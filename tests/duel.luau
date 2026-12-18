@@ -59,11 +59,11 @@ end)
 check("Auto attacks respect distance and selection",function()
     local s,a,b=duel()
     s:command(1,"focus",2)
-    run(s,0.2);assert(b.hp==b.max-14)
+    run(s,0.2);assert(b.hp==b.max-13)
     b.x=37
-    run(s,1);assert(b.hp==b.max-14)
+    run(s,1);assert(b.hp==b.max-13)
     s:command(1,"focus",false)
-    b.x=2;run(s,1);assert(b.hp==b.max-14)
+    b.x=2;run(s,1);assert(b.hp==b.max-13)
 end)
 check("Stealth breaks lock, targeted skill reveals attacker, cooldown",function()
     local s,a,b=duel()
@@ -156,7 +156,7 @@ check("Combo buffer, cross slash, empowered Gale Cut and cooldown feedback",func
     assert(b.hp==b.max-20 and b.stun>s.time)
     assert(s:command(1,"skill",3,2))
     run(s,0.67)
-    assert(b.hp==b.max-57)
+    assert(b.hp==b.max-54)
     local ok,reason=s:command(1,"skill",3,2)
     assert(not ok and reason:find("recarga"))
 end)
@@ -427,5 +427,83 @@ check("Stored unlocks survive retries, duplicates, account reload and concurrent
     local saved=inventory.merge(A,profile,{owned={5}})
     local loaded=inventory.read(A,saved)
     assert(#loaded.owned==6 and loaded.item==6 and loaded.class=="Tidekeeper" and loaded.last.won)
+end)
+local function takeLives(s,killer,victim)
+    assert(A.livesLeft(victim)==5)
+    for death=1,5 do
+        s:hit(killer,victim,999)
+        assert(victim.hp==0 and A.livesLeft(victim)==5-death)
+        s:hit(killer,victim,99)
+        assert(victim.deaths==death and killer.kills==death)
+        if death<5 then
+            run(s,2.9);assert(not victim.out and victim.hp==0)
+            run(s,.25);assert(victim.hp==victim.max and A.livesLeft(victim)==5-death)
+            run(s,2.1)
+        end
+    end
+    s:step(A.tick)
+    assert(victim.out and victim.receipt.eliminated and not victim.receipt.won and victim.dead==0)
+end
+check("The fifth death ends the run, even for Rook. A new practice starts with five lives",function()
+    for _,win in {true,false} do
+        local s=Sim.new()
+        s:join(1,"Test","Gunslinger",2)
+        run(s,5.1)
+        local p,bot=s.people[1],s.people[0]
+        -- Disable bot decisions for this fixed series of five damage events.
+        local spawn=s.spawn
+        s.spawn=function(self,v) spawn(self,v);v.brain=math.huge end
+        bot.brain=math.huge
+        if win then
+            takeLives(s,p,bot)
+            assert(s.portal and s.phase=="fight" and not p.out)
+            run(s,5);assert(bot.out and bot.hp==0 and bot.deaths==5)
+            p.x,p.z=s.portal.x,s.portal.z
+            run(s,1.6);assert(p.receipt.won)
+        else
+            takeLives(s,bot,p)
+            assert(s.result=="Sin vidas" and not p.receipt.won)
+        end
+        assert(s.phase=="results" and s:join(1,"Test","Tidekeeper",1))
+        for _,v in s.people do assert(A.livesLeft(v)==5 and not v.out and not v.receipt) end
+    end
+end)
+check("Final death drops loot, prevents re-entry and leaves the survivor a real extraction",function()
+    local s,p,q=duel()
+    p.deaths=4;p.bag={6}
+    p.x,q.x=-8,9
+    s:hit(q,p,300);run(s,4)
+    assert(p.out and p.hp==0 and p.item==1 and #p.bag==0 and p.receipt.lost==1)
+    assert(#p.receipt.items==0 and s.phase=="fight" and s.portal and A.livesLeft(q)==5)
+    assert(not s:command(1,"focus",2) and not s:command(1,"portal"))
+    assert(not s:join(1,"Alpha","Corsair",1))
+    s:remove(1)
+    assert(not s.people[0] and not s:join(8,"New user","Stormcaller",1))
+    q.x=-8;run(s,.2);assert(table.find(q.bag,6))
+    q.x,q.z=s.portal.x,s.portal.z;run(s,1.6)
+    assert(q.receipt.won and table.find(q.receipt.items,6))
+    assert(s:join(1,"Alpha","Corsair",1) and s.people[1].deaths==0)
+end)
+check("A fifth death from a burn removes its victim's zones without skipping other burns",function()
+    local s,a,b=duel()
+    a.class="Gunslinger"
+    s:command(1,"flask",a.x,a.z);s:command(2,"flask",a.x,a.z)
+    run(s,.53);assert(#s.zones==2)
+    a.hp=1;a.deaths=4
+    run(s,.6)
+    assert(a.out and #s.zones==1 and s.zones[1].owner==2 and s.portal)
+    local hp=b.hp
+    run(s,4)
+    assert(a.hp==0 and b.hp==hp and #s.zones==0)
+end)
+check("An eliminated player cannot end a three-player round",function()
+    local s,a,b=duel()
+    s:join(3,"Gamma","Stormcaller",2)
+    a.deaths=4
+    s:hit(b,a,999);s:step(A.tick)
+    assert(a.out and not s.portal and s.phase=="fight")
+    b.deaths=4
+    s:hit(s.people[3],b,999);s:step(A.tick)
+    assert(b.out and s.portal and s.phase=="fight")
 end)
 print(passed,"duel checks passed")

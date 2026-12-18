@@ -78,14 +78,20 @@ function pirate(name,id){
   const mark=ring(id?0x20ffce:0xff5839)
   rigs[id]={g,body,moving,mark,name,parts,init:false,pose:[]}
 }
-const db=geo.arena,classes=db.classes,keys=['Q','E','R','F']
+const db=geo.arena,classes=db.classes,keys=db.keys
+const arrow=$('arrow').getContext('2d')
+db.cursor.rows.forEach((row,y)=>[...row].forEach((key,x)=>{
+  if(key==='.'){return}
+  arrow.fillStyle='#'+db.cursor.palette[key]
+  arrow.fillRect(x*2,y*2,2,2)
+}))
 const skills=classes.map(c=>db[c].skills.map(s=>[s.name,s.label]))
 const buttons=[...$('skills').children]
 let selected=0,charm=1,active=false,now=0,phase='waiting',previous='',tick,screenData
 let queued=[],zones=[],effects=[]
 let armed=0,cursor=null,destination=null,hitUntil=-1,concealed=false,enemyKills=0
 const canvas=renderer.domElement
-let portal,loot=[],bag=[],rivalOut=false
+let portal,loot=[],bag=[],rivalOut=false,lives=db.lives,rivalLives=db.lives
 const guest=location.hash==='#duel'&&!!window.opener
 const keyName='harbor.profile.v1.'+(guest?2:1)
 let profile={owned:[1,2]}
@@ -111,10 +117,10 @@ function refresh(){
   const c=db[classes[selected]],item=db.items[charm-1]
   $('statsLine').textContent=(c.hp+item.hp)+' vida · '+(c.speed+item.speed)+' vel.'
   if(profile.last){
-    const {won,items,kills,lost}=profile.last
+    const {won,items,kills,lost,eliminated}=profile.last
     const lead=document.createElement('b')
-    lead.textContent=(won?'Última extracción':'Tiempo agotado')+'   ·   '+kills+' bajas'
-    $('receipt').replaceChildren(lead,won?(namesOf(items)||'Volviste sin botín.'):'Botín sin extraer · '+lost)
+    lead.textContent=(won?'Última extracción':eliminated?'Sin vidas':'Tiempo agotado')+'   ·   '+kills+' bajas'
+    $('receipt').replaceChildren(lead,won?(namesOf(items)||'Volviste sin botín.'):eliminated?'Perdiste la última vida. Tu equipo sigue en el muelle.':'Botín sin extraer · '+lost)
   }
   $('description').replaceChildren(...c.skills.map((s,i)=>{
     const d=document.createElement('div')
@@ -157,7 +163,7 @@ function start(other){
   save()
   paired=Boolean(other)
   pairRunning=paired
-  $('opponent').textContent=otherName()
+  $('opponent').textContent=paired?'Rival':'Rook · IA'
   portal=null;loot=[];bag=[];rivalOut=false
   armed=0;cursor=destination=null;hitUntil=-1;concealed=false;enemyKills=0
   noticeUntil=0;basicAt=0;locked=false
@@ -168,6 +174,7 @@ function start(other){
   active=true;queued=guest?[]:[[classes[selected],charm]]
   $('menu').hidden=true
   $('hud').hidden=false
+  $('skills').hidden=false
   $('labels').hidden=false
   $('finish').hidden=true
   previous='';screenData=null;phase="waiting";now=0
@@ -177,15 +184,16 @@ function dock(){
   $('menu').hidden=false;$('finish').hidden=true
   $('start').disabled=pairRunning
   $('versus').disabled=pairRunning
-  $('controls').textContent='Clic en el piso para correr · Clic en el rival para atacar · X para cancelar'
+  $('controls').textContent='Clic para moverte o atacar · QWER o 1–4 para habilidades · X para cancelar'
   if(pairRunning)$('controls').textContent='Esperando al otro jugador. Ya podés preparar tu próxima salida.'
-  $('mode').textContent=guest?'◆  MUELLE   /   JUGADOR 2':'◆  MUELLE   /   5 MIN'
+  dockTitle()
   refresh()
 }
-if(guest){
-  $('versus').hidden=true
-  $('mode').textContent='◆  MUELLE   /   JUGADOR 2'
+function dockTitle(){
+  $('mode').textContent=(guest?'◆  JUGADOR 2':'◆  MUELLE')+'  /  5 MIN  ·  '+db.lives+' VIDAS'
 }
+dockTitle()
+if(guest)$('versus').hidden=true
 $('start').onclick=()=>{
   if(guest){
     send('ready',[classes[selected],charm])
@@ -228,7 +236,7 @@ $('replay').onclick=()=>{
   dock()
 }
 $('portal').onclick=()=>{
-  if(phase!=='fight')return
+  if(phase!=='fight'||!active||!screenData||screenData[0][4]<=0)return
   armed=0
   if(portal)command('go',...portal)
   else command('portal')
@@ -343,9 +351,9 @@ function enemyBounds(){
   return {x:(head.x+base.x)/2,y:(head.y+base.y)/2,
     w:Math.max(23,height*.51)+spanX/2,h:height*.5+10}
 }
-function overEnemy(pt,box){
+function overEnemy(pt,box,skill){
   if(!pt||!box)return false
-  const pad=pt.touch?12:0
+  const pad=(pt.touch?12:0)+(skill?db.skillPad:0)
   return Math.abs(pt.x-box.x)<box.w+pad&&Math.abs(pt.y-box.y)<box.h+pad
 }
 function updatePointer(){
@@ -353,14 +361,14 @@ function updatePointer(){
   const ground=Boolean(live&&groundAim())
   const spot=drawGuide(ground,cursor)
   const box=live&&!ground?enemyBounds():null
-  const over=overEnemy(cursor,box)
+  const over=overEnemy(cursor,box,armed)
   const pointer=$('pointer'),reticle=$('reticle')
-  const custom=live&&cursor&&!cursor.touch&&(armed||over)
+  const custom=live&&cursor&&!cursor.touch
   canvas.style.cursor=custom?'none':'default'
   pointer.hidden=!custom
   if(custom){
     pointer.style.left=cursor.x+'px';pointer.style.top=cursor.y+'px'
-    pointer.dataset.mode=armed?'cast':'attack'
+    pointer.dataset.mode=armed?'cast':over?'attack':'move'
     pointer.dataset.ground=ground?'yes':'no'
     pointer.dataset.valid=(ground?!spot?.reason:over)?'yes':'no'
     pointer.lastElementChild.textContent=ground&&spot?.distance!==undefined?Math.ceil(spot.distance)+' / '+fire.range+' studs':armed?skills[selected][armed-1][0]:locked?'Atacando':'Atacar'
@@ -370,7 +378,8 @@ function updatePointer(){
   if(!reticle.hidden){
     reticle.dataset.mode=armed&&over||queuedTarget&&!locked?'cast':locked?'attack':'hover'
     reticle.style.left=box.x+'px';reticle.style.top=box.y+'px'
-    reticle.style.width=(box.w*2+8)+'px';reticle.style.height=(box.h*2+6)+'px'
+    const margin=armed?db.skillPad:0
+    reticle.style.width=(box.w*2+margin*2+8)+'px';reticle.style.height=(box.h*2+margin*2+6)+'px'
     reticle.style.opacity=locked||armed||queuedSkill?'1':'.62'
   }
   const ping=$('ping')
@@ -403,7 +412,7 @@ canvas.onpointerdown=e=>{
   }
   const selectedSkill=armed
   armed=0;noticeUntil=0
-  if(overEnemy(cursor,enemyBounds())){
+  if(overEnemy(cursor,enemyBounds(),selectedSkill)){
     destination=null
     if(selectedSkill)command('skill',selectedSkill,1)
     else command('attack')
@@ -538,6 +547,9 @@ function updateUI(p,q,end,status){
   $('cargoLabel').textContent='BOTÍN  /  '+bag.length
   $('cargoText').textContent=bag.length?db.items[bag.at(-1)-1].name:'Acercate a un cofre'
   $('cargoText').title=namesOf(bag)
+  $('portal').disabled=phase!=='fight'||p[4]<=0
+  $('skills').hidden=p[4]<=0
+  $('hint').hidden=p[4]<=0||phase!=='fight'
   $('portal').textContent=portal?'Ir al portal':'F1 · Abrir portal'
   for(const [actor,color] of [[q,'#ff8877'],[p,'#76e8cb']]){
     if(actor[4]<=0)continue
@@ -547,11 +559,16 @@ function updateUI(p,q,end,status){
     chart.fill()
   }
   $('hp').textContent=p[4]+' / '+p[5]
-  $('botHp').textContent=rivalOut?'En el muelle':concealed?'Sigilo':q[4]+' / '+q[5]
+  $('botHp').textContent=rivalLives===0?'Fuera':rivalOut?'En el muelle':concealed?'Sigilo':q[4]+' / '+q[5]
   $('life').style.width=p[4]/p[5]*100+'%'
   $('botLife').style.width=concealed?'0%':q[4]/q[5]*100+'%'
   $('me').textContent=rigs[1].name+' · '+p[6]+' bajas'
   $('bot').textContent=rigs[0].name+' · '+enemyKills+' bajas'
+  for(const [name,count] of [['lives',lives],['rivalLives',rivalLives]]){
+    const el=$(name)
+    el.dataset.low=count===1?'yes':'no'
+    el.textContent=count+'/'+db.lives+' vidas'
+  }
   const sec=Math.max(0,Math.ceil(end-now))
   $('timer').textContent=[Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')
   if(p[4]<=0||phase!=='fight')armed=0
@@ -568,21 +585,21 @@ function updateUI(p,q,end,status){
   hint.textContent=armed?skills[selected][armed-1][0]+' · clic en el rival':
     casting||p[26]>now?status:p[24]>now?'Objetivo fuera de alcance o en cobertura':
     p[25]>now&&bag.length?'Recogiste '+db.items[bag.at(-1)-1].name:
-    rivalOut?'Tu rival ya extrajo · buscá el portal':
-    concealed?otherName()+' en sigilo'+(selected===1&&p[18]<=now?' · F y clic en el piso':''):
+    rivalLives===0?'Rival eliminado · salí por el portal':rivalOut?'Tu rival ya extrajo · buscá el portal':
+    concealed?otherName()+' en sigilo'+(selected===1&&p[18]<=now?' · R y clic en el piso':''):
     q[4]<=0?otherName()+' reaparece en '+Math.max(1,Math.ceil(q[7]-now))+' s':
     (now<hitUntil&&locked?'¡Golpe!':status)+'   ·   '+distance+' studs'
   $('notice').hidden=now>noticeUntil||phase!=='fight'||p[4]<=0||(groundAim()&&!cursor?.touch&&noticeText==='Fuera de alcance')
   $('notice').textContent=noticeText
-  const basicDelay=db[classes[selected]].delay*(p[11]>now ? .58:1)
+  const basicDelay=db[classes[selected]].delay*(p[11]>now ? db[classes[selected]].skills[3].cadence:1)
   $('cadence').hidden=(!locked&&now>basicAt+.28)||phase!=='fight'||p[4]<=0
   $('cadence').firstElementChild.style.width=Math.min(100,Math.max(0,(1-(basicAt-now)/basicDelay)*100))+'%'
   const banner=$('banner')
   banner.hidden=phase!=='ready'&&p[4]>0
-  banner.textContent=phase==='ready'?'En guardia  ·  '+sec:'Soltaste el botín · volvés en '+Math.max(1,Math.ceil(p[7]-now))+' s'
+  banner.textContent=phase==='ready'?'En guardia  ·  '+sec:(lives===1?'Última vida':lives+' vidas')+' · volvés en '+Math.max(1,Math.ceil(p[7]-now))+' s'
   for(let i=0;i<4;i++){
     const b=buttons[i],cd=p[15+i]-now
-    const html='<b>'+(nextSkill===i+1?'2°':queuedSkill===i+1?'…':cd>0?cd.toFixed(1):keys[i])+'</b>'+skills[selected][i][1]
+    const html='<b>'+(nextSkill===i+1?'2°':queuedSkill===i+1?'…':cd>0?cd.toFixed(1):keys[i]+'<sup>'+(i+1)+'</sup>')+'</b>'+skills[selected][i][1]
     if(b.innerHTML!==html)b.innerHTML=html
     b.classList.toggle('cool',cd>0||p[9]>now||p[10]>now)
     b.classList.toggle('armed',armed===i+1)
@@ -605,7 +622,8 @@ async function step(dt){
   }
 }
 function renderState([args,action]){
-  const [stage,time,end,left,right,events,areas,status,result,mine,theirs,strokes,message,pending,lock,next,buffer,goalX,goalZ,hidden,kills,boxes,exit,carried,out,bank,lost,deaths,gone]=args
+  const [stage,time,end,left,right,events,areas,status,result,mine,theirs,strokes,message,pending,lock,next,buffer,goalX,goalZ,hidden,kills,boxes,exit,carried,out,bank,lost,deaths,gone,myLives,theirLives]=args
+  lives=myLives;rivalLives=theirLives
   loot=boxes?boxes.split('|').map(numbers):[]
   portal=exit?numbers(exit):null
   bag=numbers(carried)
@@ -635,11 +653,12 @@ function renderState([args,action]){
   if(out){
     const won=out==='won',items=numbers(bank)
     if(won)profile.owned=[...new Set([...profile.owned,...items])]
-    profile.last={won,items,kills:p[6],lost,deaths}
+    const eliminated=out==='eliminated'
+    profile.last={won,items,kills:p[6],lost,deaths,eliminated}
     save()
     $('finish').hidden=false;$('hud').hidden=true;$('labels').hidden=true
-    $('result').textContent=won?'¡Extracción completa!':'Tiempo agotado'
-    $('score').textContent=(won?namesOf(items)||'Volviste sin botín':'Sin extraer · '+lost)+'  /  '+p[6]+' bajas · '+deaths+' caídas'
+    $('result').textContent=won?'¡Extracción completa!':eliminated?'Te quedaste sin vidas':'Tiempo agotado'
+    $('score').textContent=(won?namesOf(items)||'Volviste sin botín':eliminated?'Fuera de la ronda':'Sin extraer · '+lost)+'  /  '+p[6]+' bajas · '+deaths+' caídas'
     $('replay').disabled=false
     $('replay').textContent='Volver al muelle'
     active=false
@@ -673,6 +692,6 @@ draw(0)
 const state=await LuauState.createAsync()
 ;[tick]=await state.loadstring(GAME_SOURCE,'Duel',true)()
 $('start').disabled=false
-$('start').textContent=guest?'Listo para el duelo':'Empezar práctica'
+$('start').textContent=guest?'Listo para el duelo':'Práctica contra Rook · IA'
 $('versus').disabled=false
 requestAnimationFrame(frame)
