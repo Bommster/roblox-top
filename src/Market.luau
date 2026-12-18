@@ -34,9 +34,10 @@ return function(A,I,available)
         local other=peer(tr,u)
         local function offer(w)
             local o=tr[w]
-            return {def=A.get(w.profile,o.uid),gold=o.gold,locked=o.locked,confirmed=o.confirmed}
+            return {def=A.get(w.profile,o.uid),uid=if w==u then o.uid else nil,
+                gold=o.gold,locked=o.locked,confirmed=o.confirmed}
         end
-        return {peer=other.name,rev=tr.rev,open=tr.open,incoming=tr.b==u,
+        return {peer=other.name,session=tr.session,rev=tr.rev,open=tr.open,incoming=tr.b==u,
             mine=offer(u),theirs=offer(other),expires=tr.expires}
     end
     local function commit(tr,t)
@@ -93,7 +94,8 @@ return function(A,I,available)
             if u.online then note(u,"Comercio disponible en la prueba local sin nube",t);return end
             for _,v in users do
                 if v.id==x and v~=u and not v.online and not v.trade and available(v) then
-                    local pair={a=u,b=v,rev=revision(),expires=t+25}
+                    local session=revision()
+                    local pair={a=u,b=v,session=session,rev=session,expires=t+25}
                     for _,w in {u,v} do
                         pair[w]={uid="",gold=0}
                         w.trade=pair
@@ -102,18 +104,30 @@ return function(A,I,available)
                 end
             end
             note(u,"Jugador no disponible",t)
+        elseif tr and tr.open and op=="edit" and x==tr.session then
+            -- Combine clicks against the current offer even before the next snapshot.
+            -- Only edits use the session ID. Both approvals require the exact revision.
+            local mine,theirs=tr[u],tr[peer(tr,u)]
+            local uid,gold=mine.uid,mine.gold
+            if z==5 or z==-5 then
+                gold=math.clamp(gold+z,0,p.gold)
+            elseif type(z)=="string" then
+                uid=z
+            else
+                return
+            end
+            if not valid(p,uid,gold) then note(u,"Oferta inválida",t);return end
+            if mine.uid==uid and mine.gold==gold then return end
+            mine.uid,mine.gold=uid,gold
+            mine.locked,theirs.locked,mine.confirmed,theirs.confirmed=false,false,false,false
+            tr.rev=revision()
         elseif tr and x==tr.rev then
             if not tr.open then
                 if op=="accept" and u==tr.b then tr.open=true;tr.rev=revision();tr.expires=t+90 end
                 return
             end
             local mine,theirs=tr[u],tr[peer(tr,u)]
-            if op=="offer" then
-                if type(z)~="table" or not valid(p,z.uid,z.gold) then note(u,"Oferta inválida",t);return end
-                mine.uid,mine.gold=z.uid,z.gold
-                mine.locked,theirs.locked,mine.confirmed,theirs.confirmed=false,false,false,false
-                tr.rev=revision()
-            elseif op=="lock" then
+            if op=="lock" then
                 if mine.uid=="" and theirs.uid=="" and mine.gold+theirs.gold==0 then note(u,"Agregá una pieza u oro",t);return end
                 mine.locked=true
             elseif op=="confirm" and mine.locked and theirs.locked then

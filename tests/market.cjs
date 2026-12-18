@@ -24,8 +24,11 @@ async function check(){
    await p.waitForSelector('#spares .entry')
    await p.click('#spares .entry')
    await q.waitForSelector('.offer:text("Twin Sabers")')
-   await q.click('#goldMore')
-   await p.waitForSelector('.offer:text("5 oro")')
+   const burst=(button,n)=>{for(let i=0;i<n;i++)button.click()}
+   await q.locator('#goldMore').evaluate(burst,5)
+   await p.waitForSelector('.offer:text("25 oro")')
+   await q.getByText('−5 oro').evaluate(burst,4)
+   await p.waitForSelector('.offer:text("+ 5 oro")')
    await snap('offer');await snap('offer2',q)
    await p.click('#lock')
    await q.click('#goldMore')

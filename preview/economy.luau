@@ -25,14 +25,14 @@ local function localMarket(A,I,create)
         local tr=market.view(u,t)
         if not tr then return "" end
         local m=tr.mine
-        return table.concat({tr.rev,if tr.open then 1 else 0,m.def or 0,m.gold,if m.locked then 1 else 0,if m.confirmed then 1 else 0,tr.expires},",")
+        return table.concat({tr.rev,if tr.open then 1 else 0,m.def or 0,m.gold,if m.locked then 1 else 0,if m.confirmed then 1 else 0,tr.expires,tr.session},",")
     end
-    return function(id,op,version,uid,gold,t,left,right)
+    return function(id,op,version,edit,t,left,right)
         if op=="init" then
             parse(1,left);parse(2,right)
             market.handle(users[1],"invite",2,nil,users,t)
         else
-            market.handle(users[id],op,version,{uid=uid,gold=gold},users,t)
+            market.handle(users[id],op,version,edit,users,t)
         end
         return view(users[1],t),view(users[2],t),users[1].notice or "",result(users[1]),result(users[2])
     end

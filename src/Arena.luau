@@ -46,7 +46,7 @@ local A = {
         {name="Dusk Compass",bonus="+22 vida · +1,5 vel.",hp=22,speed=1.5,tier="Épico",hue="DA98FF"},
     },
     Corsair={
-        weapon="Twin Sabers",recovery=30,hp=165,speed=18.5,range=6.2,delay=0.64,hit=13,
+        weapon="Twin Sabers",recovery=30,hp=165,speed=18,range=6.2,delay=0.64,hit=13,
         skills={
             {name="Mist Veil",wind=0.33,label="Sigilo",time=13,detail="Invisible 2,4 s. Clic en el rival rompe el sigilo."},
             {name="Cross Rush",wind=0.4,label="Aturdir",time=8,range=7,damage=10,stun=0.6,detail="Dos tajos que aturden durante 0,6 s."},

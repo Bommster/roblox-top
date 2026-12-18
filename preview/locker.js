@@ -144,7 +144,7 @@ export function locker(db,guest,render) {
      }).id='purchase'
    }else if(!inUse)button(details,'Equipar',()=>equip(uid)).id='wear'
  }
- let deal=null,session,peer,runLocal,post,launch,tradeable,watch,choiceUID='',busy=Promise.resolve()
+ let deal=null,session,peer,runLocal,post,launch,tradeable,watch,busy=Promise.resolve()
  function encoded(owner){
    return owner.gold+';'+owner.pack.map(v=>v.uid+':'+v.def+':'+Number(worn(v.uid,owner))).join(',')
  }
@@ -152,21 +152,21 @@ export function locker(db,guest,render) {
    deal=msg.views
    if(!deal){
      p=msg.updated||read()[index]
-     feedback(msg.message);choiceUID='';choice=null
+     feedback(msg.message);choice=null
    }
    $('controls').textContent=deal?'Comercio en curso · El equipo se desbloquea al terminar.':'Clic para moverte o atacar · QWER o 1–4 para habilidades · X para cancelar'
    $('start').disabled=!!deal
    $('versus').disabled=!!deal||guest
    render()
  }
- function host(id,op,version=0,uid='',gold=0){
+ function host(id,op,version=0,edit=''){
    busy=busy.then(async()=>{
      if(guest||!tradeable())return
      if(op==='init'){
        if(deal)return
        session=read()
      }else if(!deal)return
-     const [a,b,note,first,second]=await runLocal(id,op,version,uid,gold,Date.now()/1000,encoded(session[0]),encoded(session[1]))
+     const [a,b,note,first,second]=await runLocal(id,op,version,edit,Date.now()/1000,encoded(session[0]),encoded(session[1]))
      const msg={views:a?[a.split(',').map(Number),b.split(',').map(Number)]:null,message:note}
      if(!a&&note==='Intercambio completado'){
        const current=read()
@@ -184,8 +184,9 @@ export function locker(db,guest,render) {
      post('offers',{...msg,updated:!msg.views?cache[1]:null});display(msg)
    }).catch(e=>{console.error(e);display({views:null,message:'Error local. Revisá el inventario.'})})
  }
- function act(op,uid='',gold=0){
-   const data=[op,deal[index][0],uid,gold]
+ function act(op,edit=''){
+   const {0:revision,7:tradeId}=deal[index]
+   const data=[op,op==='edit'?tradeId:revision,edit]
    if(guest)post('change',data);else host(1,...data)
  }
  function tradePanel(){
@@ -213,11 +214,11 @@ export function locker(db,guest,render) {
      }
      const list=document.createElement('div');list.id='spares'
      el.append(list)
-     for(const v of p.pack.filter(v=>!worn(v.uid)))entry(list,v.uid,v.def,D(v.def).tier,()=>{choiceUID=v.uid;act('offer',v.uid,mine[3])})
+     for(const v of p.pack.filter(v=>!worn(v.uid)))entry(list,v.uid,v.def,D(v.def).tier,()=>act('edit',v.uid))
      if(!list.children.length)list.innerHTML='<small>Sin piezas libres. Podés ofrecer oro o comprar en el mercado.</small>'
-     button(actions,'−5 oro',()=>act('offer',choiceUID,Math.max(0,mine[3]-5)))
-     button(actions,'+5 oro',()=>act('offer',choiceUID,Math.min(p.gold,mine[3]+5))).id='goldMore'
-     button(actions,'Quitar pieza',()=>{choiceUID='';act('offer','',mine[3])})
+     button(actions,'−5 oro',()=>act('edit',-5))
+     button(actions,'+5 oro',()=>act('edit',5)).id='goldMore'
+     button(actions,'Quitar pieza',()=>act('edit',''))
      const has=mine[2]+other[2]+mine[3]+other[3]>0
      const btn=button(actions,locked?(mine[5]?'Esperando…':'Confirmar'):mine[4]?'Esperando…':'Listo',()=>act(locked?'confirm':'lock'),'primary')
      btn.id=locked?'confirm':'lock'
@@ -232,7 +233,7 @@ export function locker(db,guest,render) {
    if(!guest)watch=setInterval(()=>{if(deal&&Date.now()/1000>=deal[0][6])host(1,'cancel')},1000)
  }
  function message(type,data){
-   if(type==='change'&&!guest&&Array.isArray(data)&&['cancel','accept','offer','lock','confirm'].includes(data[0]))host(2,...data)
+   if(type==='change'&&!guest&&Array.isArray(data)&&['cancel','accept','edit','lock','confirm'].includes(data[0]))host(2,...data)
    if(type==='offers'&&guest&&tradeable())display(data)
    if(type==='disconnected'&&deal)display({views:null,message:'Se desconectó el otro jugador.'})
  }

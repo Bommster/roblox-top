@@ -25,7 +25,11 @@ check("Valid selection, countdown, practice against opposite class",function()
     assert(s.practice and s.people[0].class=="Corsair")
     run(s,4.8)
     assert(s.phase=="ready")
-    run(s,6)
+    -- Arrival depends on move speed and on which skill the bot casts first.
+    for _=1,math.ceil(7/A.tick) do
+        s:step(A.tick)
+        if s.people[0].hide>s.time then break end
+    end
     assert(s.people[0].hide>s.time,"Rook should try to approach in stealth")
     run(s,3)
     assert(s.phase=="fight" and s.people[1].hp<s.people[1].max)

@@ -138,7 +138,7 @@ cmd.OnServerEvent:Connect(function(player,op,x,z)
     if user.budget<cost then return end
     user.budget-=cost
     if op=="hello" then user.ui=true;user.sent=nil
-    elseif op=="buy" or op=="sell" or op=="invite" or op=="cancel" or op=="accept" or op=="offer" or op=="lock" or op=="confirm" then
+    elseif op=="buy" or op=="sell" or op=="invite" or op=="cancel" or op=="accept" or op=="edit" or op=="lock" or op=="confirm" then
         market.handle(user,op,x,z,users,now)
     elseif user.trade then return
     elseif op=="equip" then

@@ -1,5 +1,7 @@
 # Pruebas de la versión 0.13
 
+Estas mediciones se hicieron antes de [bajar la velocidad base de Corsair de 18,5 a 18](Prueba-comercio-0.13.md).
+
 ## Todos contra todos
 
 En 600 partidas con cinco vidas se alternaron dos prioridades de ataque, distancia y objetivos heridos. Cada partida incluye las cuatro clases con el arma inicial y una clase repetida. Se rotaron posiciones y accesorios. Cada clase tuvo 750 participaciones. El ensayo prioriza combate hasta el último superviviente y no simula decisiones humanas de extracción.

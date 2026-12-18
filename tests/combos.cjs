@@ -51,7 +51,7 @@ async function run(){
    await step(.05)
    if(mode==='fire'){
      // Wait in place, let Rook approach, aim blind near our own feet.
-     for(let i=0;i<50;i++)await step(.16)
+     for(let i=0;i<54;i++)await step(.16)
      for(let j=0;j<186;j++){
        if(j===5)await page.mouse.move(730,330)
        if(j>=12&&j<24)await page.mouse.move(730+(j-11)*18,330)
@@ -93,12 +93,12 @@ async function run(){
      // Ordinary clicks only. Weave shots while backing up, throw at the last
      // approach, then turn down the dock instead of getting pinned by the sea.
      const keys={0:'q',35:'w',133:'r',265:'q'}
-     const attack=[6,23,41,59,87,115,160,188,216,244,268,287,315]
+     const attack=[6,23,41,59,87,115,160,188,216,244,268,287,315,342,368]
      const move={27:[258,349],63:[180,335],91:[70,332],119:[90,498],164:[571,514],192:[575,505],220:[810,488],248:[925,373],291:[940,330]}
      let hits=0,retreats=0,revealed=false
-     for(let j=0;j<340;j++){
-       if(j===132)await page.mouse.move(626,258)
-       if(j===141)await floor(626,258)
+     for(let j=0;j<390;j++){
+       if(j===132)await page.mouse.move(590,284)
+       if(j===141)await floor(590,284)
        if(move[j])await floor(...move[j])
        const visible=await page.locator('#tag0').isVisible()
        if(visible&&attack.includes(j))await target(true)
@@ -125,21 +125,23 @@ async function run(){
    const clicks=gun?[6,23,41,59,76,104]:[29,58,86]
    const retreat=gun?[27,63,106]:[]
    let hits=0,confirmed=0,stopped=0
-   for(let j=0;j<177;j++){
+   for(let j=0;j<(gun?248:177);j++){
      if(retreat.includes(j))await floor(258,j<90?349:470)
      if(gun&&j===109)await page.mouse.move(1010,330)
      if(gun&&j===110)await floor(1010,330)
      if(gun&&j===112)await page.mouse.move(650,300)
-     if(gun&&j===116)await floor(650,300)
+     // With Corsair at 18 studs/s Rook cloaks before Cross Rush. Cast just
+     // after he reappears to test the same interruption and refund.
+     if(gun&&j===202)await floor(650,300)
      if(clicks.includes(j))await target(true)
      if(clicks.some(i=>j>=i-5&&j<i))await target(false)
      const data=await step(1/30,keys[j])
      if(data[1]==='¡Sigilo revelado!')seen.add('Fire Flask')
      else if(data[1]&&!['Rook entró en sigilo','Fuera de alcance'].includes(data[1]))seen.add(data[1])
      if(gun&&j===110)assert(data[0].includes('Fuera de alcance')&&data[4]===3)
-     if(gun&&j===116)assert(data[0].includes('preparando')&&data[4]===3)
-     if(gun&&j===125)assert(data[0].includes('interrumpido'))
-     if(gun&&j===152)assert.equal(data[4],3,'interrupted flask consumed cooldown')
+     if(gun&&j===202)assert(data[0].includes('preparando')&&data[4]===3)
+     if(gun&&j===217)assert(data[0].includes('interrumpido'))
+     if(gun&&j===242)assert.equal(data[4],3,'interrupted flask consumed cooldown')
      if(clicks.includes(j)||retreat.includes(j)||keys[j]||j%30===0)console.log(label,j,...data)
      if(data[0].includes('¡Golpe!'))hits++
      if(gun&&retreat.includes(j)){

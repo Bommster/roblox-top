@@ -68,7 +68,7 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
         skills[i]={label(58,y,124,25,"",13,white),label(181,y,350,25,"",12.5,muted,Enum.Font.GothamMedium)}
     end
     local tabs,rows={},{}
-    local tradeAction,tradeUI,mode,confirm,offerUID
+    local tradeAction,tradeUI,mode,confirm
     mode="Comprar"
     for i,name in {"Equipo","Mercado","Comercio"} do
         local b=button(menu,554+(i-1)*156,92,150,37,name,function()
@@ -91,8 +91,7 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
             if entry then
                 selected=entry.uid;confirm=nil
                 if pkt.trade and pkt.trade.open then
-                    offerUID=selected
-                    send("offer",pkt.trade.rev,{uid=selected,gold=pkt.trade.mine.gold})
+                    send("edit",pkt.trade.session,selected)
                 end
             end
         end)
@@ -145,12 +144,12 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
     local cancel=button(menu,528,575,158,43,"Cancelar",function()send("cancel")end)
     local function coins(n)
         if pkt.trade then
-            send("offer",pkt.trade.rev,{uid=offerUID or "",gold=math.clamp(pkt.trade.mine.gold+n,0,p.gold)})
+            send("edit",pkt.trade.session,n)
         end
     end
     local minus=button(menu,698,575,90,43,"−5 oro",function()coins(-5)end)
     local plus=button(menu,796,575,90,43,"+5 oro",function()coins(5)end)
-    local clear=button(menu,894,575,122,43,"Quitar pieza",function()offerUID="";selected="";coins(0)end)
+    local clear=button(menu,894,575,122,43,"Quitar pieza",function()if pkt.trade then send("edit",pkt.trade.session,"") end end)
     for _,b in {cancel,minus,plus,clear} do b.Visible=false;b.TextSize=14 end
     local function desc(offer)
         local d=offer.def and A.items[offer.def]
@@ -181,7 +180,8 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
         cancel.Visible=tr~=nil
         for _,b in {minus,plus,clear} do b.Visible=tr~=nil and tr.open==true end
         if tr then
-            if tab~="Comercio" or not tr.open then page=1;offerUID="";selected="" end
+            if tab~="Comercio" or not tr.open then page=1 end
+            selected=tr.mine.uid or ""
             tab="Comercio";reset.Visible=false
             title.Text="COMERCIO    /    "..tr.peer
             hint.Text=if tr.open then "Elegí una pieza libre. Cambiar la oferta reinicia las firmas." else "Invitación de comercio"
@@ -201,7 +201,6 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
             action.Text=if ready then (if tr.mine.confirmed then "Esperando confirmación…" else "Confirmar intercambio") elseif tr.mine.locked then "Esperando revisión…" else "Marcar listo"
             action.Visible=true;style(action,not tr.mine.locked or (ready and not tr.mine.confirmed))
         elseif tab=="Mercado" then
-            offerUID=""
             title.Text="MERCADO    /    "..mode
             reset.Visible=true;reset.Text=if mode=="Comprar" then "Ir a vender" else "Ir a comprar"
             if mode=="Comprar" then
@@ -224,7 +223,6 @@ local function dock(menu,A,Look,cmd,panel,text,button,center)
                 end
             end
         elseif tab=="Comercio" then
-            offerUID=""
             title.Text="JUGADORES EN EL MUELLE"
             hint.Text=if not pkt.peers then "Comercio local disponible en Studio sin guardado en nube." else "Invitá a un jugador del mismo servidor que esté fuera de la cola."
             for _,v in pkt.peers or {} do
