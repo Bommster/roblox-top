@@ -389,9 +389,11 @@ function Sim:release(p)
         end
     elseif p.class=="Tidekeeper" then
         local ally=q or p
-        if i==1 then ally.hp=math.min(ally.max,ally.hp+34)
+        if i==1 then ally.hp=math.min(ally.max,ally.hp+(if ally==p then 32 else 34))
         elseif i==2 then ally.ward=t+4;ally.shield=25
-        elseif i==3 then q.slow=t+1.6
+        elseif i==3 then
+            q.slow=t+1.6
+            if A.execute(q) then bonus=20 end
         elseif i==4 then p.slow=0;p.rage=t+skill.duration end
     end
     if skill.damage then self:hit(p,q,skill.damage+bonus) end

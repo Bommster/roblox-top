@@ -350,7 +350,7 @@ check("All 16 casts expose the caster before the effect and show no early cooldo
             run(s,0.14)
             assert(not p.wind and p.cd[i]>s.time)
             if sk.damage or class=="Stormcaller" then assert(q.hp<q.max) end
-            if class=="Tidekeeper" and i==1 then assert(p.hp==hp-14+34) end
+            if class=="Tidekeeper" and i==1 then assert(p.hp==hp-14+32) end
             if class=="Tidekeeper" and i==2 then assert(p.shield==25) end
         end
     end
@@ -525,5 +525,15 @@ check("An eliminated player cannot end a three-player round",function()
     b.deaths=4
     s:hit(s.people[3],b,999);s:step(A.tick)
     assert(b.out and s.portal and s.phase=="fight")
+end)
+check("Sun Lance checks the threshold at impact and never bypasses a shield",function()
+    for _,hp in {70,71} do
+        local s,a,b=duel()
+        a.class="Tidekeeper";a.x,a.z,b.x,b.z=0,0,9,0
+        b.max,b.hp,b.ward,b.shield=200,120,s.time+4,10
+        assert(s:command(1,"skill",3,2))
+        b.hp=hp;run(s,.65)
+        assert(b.hp==hp+10-(if hp==70 then 44 else 24))
+    end
 end)
 print(passed,"duel checks passed")

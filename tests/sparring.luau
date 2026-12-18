@@ -225,4 +225,5 @@ function B.play(left,right,seed,kind,move,gear)
     u.close/=math.max(1,ticks);v.close=u.close
     return result,elapsed,u,v,a,b
 end
+B.seat,B.act,B.random=seat,act,random
 return B

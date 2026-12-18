@@ -179,7 +179,7 @@ Run:BindToRenderStep("HarborCamera",Enum.RenderPriority.Camera.Value+5,function(
     local now=os.clock()
     local t=if snapshot then snapshot.t+math.min(0.18,now-received) else 0
     if snapshot then
-        for _,a in snapshot.actors do Look.step(visual[a.id],a,snapshot.target==a.id,t,dt) end
+        for _,a in snapshot.actors do Look.step(visual[a.id],a,snapshot.target==a.id,t,dt,mine and mine.class=="Tidekeeper" and a.id~=mine.id and A.execute(a)) end
         if now>nextHUD then
             nextHUD=now+0.1
             ui:update(snapshot,mine,target,t)

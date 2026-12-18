@@ -46,7 +46,7 @@ local A = {
         {name="Dusk Compass",bonus="+22 vida · +1,5 vel.",hp=22,speed=1.5,tier="Épico",hue="DA98FF"},
     },
     Corsair={
-        weapon="Twin Sabers",recovery=50,hp=165,speed=18.5,range=6.2,delay=0.60,hit=13,
+        weapon="Twin Sabers",recovery=30,hp=165,speed=18.5,range=6.2,delay=0.60,hit=13,
         skills={
             {name="Mist Veil",wind=0.33,label="Sigilo",time=13,detail="Invisible 2,4 s. Clic en el rival rompe el sigilo."},
             {name="Cross Rush",wind=0.4,label="Aturdir",time=8,range=7,damage=10,stun=0.6,detail="Dos tajos que aturden durante 0,6 s."},
@@ -55,7 +55,7 @@ local A = {
         }
     },
     Gunslinger={
-        weapon="Flintlock",hp=135,speed=16,range=30,delay=0.82,hit=14,
+        weapon="Flintlock",recovery=18,hp=135,speed=16,range=30,delay=0.82,hit=14,
         skills={
             {name="Chain Shot",wind=0.37,label="Frenar",time=8,range=31,damage=10,detail="Reduce el movimiento un 48 % por 2 s."},
             {name="Powder Seal",wind=0.43,label="Silencio",time=11,range=26,damage=9,detail="Silencia y debilita los básicos durante 1,6 s."},
@@ -65,7 +65,7 @@ local A = {
         }
     },
     Stormcaller={
-        weapon="Storm Trident",recovery=6,hp=132,speed=16,range=24.7,delay=0.75,hit=16,
+        weapon="Storm Trident",recovery=18,hp=132,speed=16,range=24.7,delay=0.75,hit=16,
         skills={
             {name="Frost Wake",wind=0.40,label="Escarcha",time=7,range=29,damage=13,detail="Frena al rival durante 2,4 s."},
             {name="Static Bind",wind=0.47,label="Descarga",time=10,range=28,damage=11,detail="Aturde al rival durante 0,75 s."},
@@ -74,15 +74,18 @@ local A = {
         }
     },
     Tidekeeper={
-        weapon="Sun Staff",recovery=7,hp=156,speed=18.5,range=24,delay=0.80,hit=13,
+        weapon="Sun Staff",recovery=20,hp=156,speed=18.5,range=24,delay=0.80,hit=13,
         skills={
-            {name="Mending Tide",wind=0.6,label="Sanar",time=10,aid=26,detail="Cura 34 de vida. Shift + Q y clic para curar a otro."},
+            {name="Mending Tide",wind=0.6,label="Sanar",time=10,aid=26,detail="Cura 32. Shift + Q y clic cura 34 a otro."},
             {name="Reef Ward",wind=0.37,label="Escudo",time=12,aid=26,detail="Absorbe 25 de daño por 4 s. Shift + W y clic para darlo."},
-            {name="Sun Lance",wind=0.53,label="Lanza",time=6,range=27.5,damage=24,detail="Lanza de luz que causa 24 de daño y frena 1,6 s."},
+            {name="Sun Lance",wind=0.53,label="Lanza",time=6,range=27.5,damage=24,detail="24 de daño, 44 con ≤35 % de vida. Frena 1,6 s."},
             {name="Fair Wind",wind=0.33,label="Viento",time=11,duration=3.5,cadence=0.80,haste=1.40,detail="Quita el freno y acelera movimiento y básicos 3,5 s."},
         }
     }
 }
+function A.execute(target)
+    return target and target.hp>0 and target.hp*100<=target.max*35
+end
 function A.basicDelay(player,t)
     local class=A[player.class]
     return class.delay*(if player.rage>t then class.skills[4].cadence or 1 else 1)

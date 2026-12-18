@@ -153,7 +153,7 @@ function Look.new(a,me)
     v.mark.Parent=m
     return v
 end
-function Look.step(v,a,target,t,dt)
+function Look.step(v,a,target,t,dt,solar)
     local new=V(a.x,0,a.z)
     v.pos=if (new-v.pos).Magnitude>7 then new else v.pos:Lerp(new,1-math.exp(-25*dt))
     if a.hp<=0 then v.model.Parent=nil;return end
@@ -186,8 +186,8 @@ function Look.step(v,a,target,t,dt)
         elseif a.safe>t then "PROTECCIÓN" elseif a.slow>t then "LENTO" elseif a.rage>t then "FURIA" else a.name
     if a.wind then state="CAST  "..string.format("%.1f",math.max(0,a.wind.finish-t)).." s" end
     if a.extract then state="EXTRAYENDO" end
-    v.name.Text=(if target then "▼ " else "")..state
-    v.name.TextColor3=rgb(v.tint)
+    v.name.Text=(if solar then "☀ " elseif target then "▼ " else "")..state
+    v.name.TextColor3=rgb(if solar then "FFDC72" else v.tint)
     v.bar.Size=UDim2.fromOffset(math.clamp(96*a.hp/a.max,0,96),6)
 end
 -- Reuse the same local segments between frames. No instances replicate.

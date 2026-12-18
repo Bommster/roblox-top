@@ -376,8 +376,9 @@ function HUD.new(player,cmd,touch)
             local left=math.max(0,(packet.cd[i] or 0)-now)
             ui.hot.Text=if self.armed==i then "×" elseif packet.buffer==i then "2°" elseif packet.pending==i then "…" elseif left>0 then string.format("%.1f",left) elseif touch then tostring(i) else keys[i]
             ui.hot.TextColor3=col(if left>0 or me.stun>now or me.mute>now then soft else green)
-            ui.name.Text=sk.label
-            ui.b.BackgroundColor3=col(if self.armed==i then "936325" elseif packet.pending==i or packet.buffer==i then "81551B" elseif left>0 then "122331" else card)
+            local solar=me.class=="Tidekeeper" and i==3 and A.execute(rival) and left==0
+            ui.name.Text=if solar then "☀  44" else sk.label
+            ui.b.BackgroundColor3=col(if self.armed==i then "936325" elseif packet.pending==i or packet.buffer==i then "81551B" elseif left>0 then "122331" elseif solar then "985E14" else card)
         end
         banner.Visible=phase~="fight" or me.hp<=0
         switch.Visible=phase=="results"
