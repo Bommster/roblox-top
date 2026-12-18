@@ -76,6 +76,7 @@ function Sim:spawn(p)
     p.max=A[p.class].hp+A.items[p.item].hp
     p.hp,p.streak,p.target,p.dead=p.max,0,0,0
     p.locked=false
+    p.aim,p.nextAim=nil,nil
     p.follow,p.pending,p.buffer,p.routeAt,p.second=false,nil,nil,0,nil
     p.attack,p.cast,p.brain=0,0,self.time+0.3
     p.hide,p.rage,p.slow,p.stun,p.mute=0,0,0,0,0
@@ -138,11 +139,21 @@ function Sim:join(id,name,class,item)
     self:reconcile()
     return true
 end
+local function cancel(p)
+    p.locked,p.follow,p.target=false,false,0
+    p.pending,p.buffer,p.aim,p.nextAim=nil,nil,nil,nil
+    p.routeAt,p.dx,p.dz,p.path=0,0,0,{}
+end
+local function dropTarget(people,id)
+    for _,p in people do
+        if (p.locked and p.target==id) or p.aim==id or p.nextAim==id then cancel(p) end
+    end
+end
 function Sim:remove(id)
     if not self.people[id] then return end
     self.people[id]=nil
     for i=#self.zones,1,-1 do if self.zones[i].owner==id then table.remove(self.zones,i) end end
-    for _,p in self.people do if p.target==id then p.target=0;p.locked=false;p.pending=nil;p.buffer=nil;if p.follow then p.path={};p.follow=false end end end
+    dropTarget(self.people,id)
     self:reconcile()
 end
 function Sim:visible(p,q)
@@ -160,10 +171,6 @@ function Sim:target(p)
     p.locked=false
     return nil
 end
-local function stopFollow(p)
-    if p.follow then p.path={} end
-    p.follow,p.pending,p.buffer,p.routeAt=false,nil,nil,0
-end
 function Sim:hit(p,q,dmg)
     if q.hp<=0 or q.safe>self.time or p==q then return end
     q.hp=math.max(0,q.hp-dmg)
@@ -174,23 +181,18 @@ function Sim:hit(p,q,dmg)
         q.deaths+=1
         q.dead=self.time+3
         q.second=nil
-        stopFollow(q)
+        cancel(q)
         q.moving=false
         self:emit("kill",p,q)
-        for _,a in self.people do
-            if a.target==q.id then a.locked=false;stopFollow(a) end
-        end
+        dropTarget(self.people,q.id)
     end
 end
-function Sim:skill(p,i)
+function Sim:skill(p,i,q)
     local t=self.time
     if self.phase~="fight" or p.hp<=0 or p.stun>t or p.mute>t or p.cast>t or p.cd[i]>t then return false end
     local skill=A[p.class].skills[i]
-    local q=self:target(p)
     if skill.range then
-        if not q then q=self:nearest(p) end
-        if not q or q.safe>t or dist(p,q)>skill.range or not A.sight(p.x,p.z,q.x,q.z) then return false end
-        p.target,p.locked=q.id,true
+        if not self:visible(p,q) or q.safe>t or dist(p,q)>skill.range or not A.sight(p.x,p.z,q.x,q.z) then return false end
         p.fx,p.fz=q.x-p.x,q.z-p.z
     end
     p.cd[i],p.cast,p.safe=t+skill.time,t+0.24,0
@@ -199,7 +201,9 @@ function Sim:skill(p,i)
     if p.class=="Corsair" then
         if i==1 then
             p.hide=t+2.4
-            for _,a in self.people do if a.target==p.id then a.locked=false;stopFollow(a) end end
+            if p.follow then p.path={} end
+            p.follow,p.locked=false,false
+            dropTarget(self.people,p.id)
         elseif i==2 then
             q.stun=t+0.85
             p.second={victim=q,t=t+0.16}
@@ -216,57 +220,51 @@ function Sim:skill(p,i)
     end
     return true
 end
--- Ordered two-slot buffer per fighter. Commit resource costs only at cast time.
-function Sim:request(p,i)
+-- A confirmed cast has its own target. Only explicit attack orders enable basics.
+function Sim:request(p,i,id)
     local t=self.time
     local sk=A[p.class].skills[i]
     if self.phase~="fight" then return false,"Esperá el inicio de la ronda" end
     if p.stun>t+0.25 then return false,"Aturdido · "..string.format("%.1f s",p.stun-t) end
     if p.mute>t+0.25 then return false,"Silencio · "..string.format("%.1f s",p.mute-t) end
     if p.cd[i]>t+0.25 then return false,sk.name.." · recarga "..string.format("%.1f s",p.cd[i]-t) end
+    local q
+    if sk.range then
+        q=if bounded(id) then self.people[id] else nil
+        if not self:visible(p,q) then return false,"Elegí un rival visible" end
+    else id=nil end
     if p.pending then
-        if i==p.pending or i==p.buffer then return true,nil end
+        if i==p.pending or i==p.buffer then return false,"Habilidad en espera" end
         if p.buffer then return false,"Dos habilidades en espera · X cancela" end
-        if sk.range and not self:target(p) and not self:nearest(p) then return false,"Sin rival visible" end
-        p.buffer=i
+        if q then p.hide=0 end
+        p.buffer,p.nextAim=i,id
         return true,nil
     end
-    if sk.range then
-        local q=self:target(p) or self:nearest(p)
-        if not q then return false,"Sin rival visible" end
-        p.target,p.locked=q.id,true
-        if dist(p,q)>sk.range or not A.sight(p.x,p.z,q.x,q.z) then
-            if p.dx==0 and p.dz==0 then
-                p.follow,p.routeAt,p.path=true,0,{}
-            end
-        end
+    if q then
+        p.hide=0
+        if p.target~=id then p.locked,p.follow=false,false end
+        p.path,p.routeAt={},0
     end
-    if self:skill(p,i) then
-        p.pending=nil
-        return true,sk.name
-    end
-    p.pending,p.expires=i,t+7
+    if self:skill(p,i,q) then return true,sk.name end
+    p.pending,p.aim,p.expires=i,id,t+7
     return true,nil
 end
 
 function Sim:pursue(p)
-    local q=self:target(p)
     local i=p.pending
-    local sk=i and A[p.class].skills[i]
-    if i and ((sk.range and not q) or self.time>=p.expires) then
-        p.pending,p.buffer,sk=nil,nil,nil
-    elseif i and self:skill(p,i) then
-        local nextSkill=p.buffer
-        p.pending,p.buffer,sk=nil,nil,nil
-        if nextSkill then
-            self:request(p,nextSkill)
-            if p.pending then sk=A[p.class].skills[p.pending] end
+    if i then
+        local q=self.people[p.aim]
+        if (p.aim and not self:visible(p,q)) or self.time>=p.expires then cancel(p);return end
+        if self:skill(p,i,q) then
+            if q then p.path={} end
+            local nextSkill,nextAim=p.buffer,p.nextAim
+            p.pending,p.aim,p.buffer,p.nextAim=nil,nil,nil,nil
+            if nextSkill then self:request(p,nextSkill,nextAim) end
         end
-        q=self:target(p)
     end
-    if not p.follow then return end
-    if not q then stopFollow(p);return end
-    local range=if sk and sk.range then sk.range else A[p.class].range
+    local q=if p.aim then self.people[p.aim] elseif p.follow then self:target(p) else nil
+    if not q then return end
+    local range=if p.aim then A[p.class].skills[p.pending].range else A[p.class].range
     if dist(p,q)<=range-0.65 and A.sight(p.x,p.z,q.x,q.z) then
         p.path={}
         p.routeAt=0
@@ -275,28 +273,40 @@ function Sim:pursue(p)
         p.path=path(p,{x=q.x,z=q.z})
     end
 end
+
+function Sim:basic(p)
+    local t,base=self.time,A[p.class]
+    local q=self:target(p)
+    if not q or dist(p,q)>base.range or not A.sight(p.x,p.z,q.x,q.z) then return end
+    p.fx,p.fz=q.x-p.x,q.z-p.z
+    if self.phase~="fight" or p.stun>t or p.attack>t or p.cast>t or p.hide>t or q.safe>t then return end
+    p.safe=0
+    p.streak=(p.streak+1)%4
+    local crit=p.streak==0
+    p.attack=t+base.delay*(if p.rage>t then 0.58 else 1)
+    self:emit("swing",p,q,if crit then 1 else 0)
+    self:hit(p,q,base.hit+(if crit then 7 else 0)-(if p.mute>t then 4 else 0))
+end
+
 function Sim:command(id,op,x,z)
     local p=self.people[id]
     if not p or p.hp==0 or self.phase=="results" then return end
-    if op=="move" and bounded(x) and bounded(z) then
-        local len=math.max(1,A.dist(x,z))
-        p.dx,p.dz=x/len,z/len
-        if x~=0 or z~=0 then p.follow=false;p.path={} end
-        p.inputExpiry=self.time+0.6
-    elseif op=="go" and bounded(x) and bounded(z) and A.clear(x,z,A.radius) then
-        stopFollow(p)
-        p.dx,p.dz=0,0
-        p.path=path(p,{x=x,z=z})
+    if op=="go" and bounded(x) and bounded(z) then
+        cancel(p)
+        x,z=A.destination(x,z,p.x,p.z)
+        if A.clear(x,z,A.radius) then p.path=path(p,{x=x,z=z}) end
+        return true
     elseif op=="focus" then
-        local q=if x=="nearest" then self:nearest(p) elseif bounded(x) then self.people[x] else nil
-        stopFollow(p)
-        p.locked=self:visible(p,q)
-        if p.locked then
-            p.target=q.id
-            if p.dx==0 and p.dz==0 then p.follow=true;p.path={} end
-        end
+        if x==false then cancel(p);return true end
+        local q=if bounded(x) then self.people[x] else nil
+        if not self:visible(p,q) then return false,"Elegí un rival visible" end
+        cancel(p)
+        p.hide,p.locked,p.follow,p.target=0,true,true,q.id
+        -- An in-range click can land before a second click to retreat on the same tick.
+        self:basic(p)
+        return true
     elseif op=="skill" and bounded(x) and x>=1 and x<=4 and x%1==0 then
-        return self:request(p,x)
+        return self:request(p,x,z)
     end
     return nil
 end
@@ -317,10 +327,10 @@ function Sim:think(p)
     end
     if close then
         if d<7 then
-            if not self:skill(p,2) then self:skill(p,4) end
-        elseif d<20 then self:skill(p,3) end
+            if not self:skill(p,2,q) then self:skill(p,4) end
+        elseif d<20 then self:skill(p,3,q) end
     elseif d<29 then
-        if not self:skill(p,1) and d<22 then self:skill(p,3) end
+        if not self:skill(p,1,q) and d<22 then self:skill(p,3,q) end
     end
 end
 function Sim:advance(p,dt)
@@ -339,7 +349,6 @@ function Sim:advance(p,dt)
     end
     if p.stun>t then return end
     if p.id~=0 then
-        if t>(p.inputExpiry or 0) then p.dx,p.dz=0,0 end
         if p.follow or p.pending then self:pursue(p) end
     end
     if p.id==0 and p.brain<=t then self:think(p) end
@@ -371,18 +380,7 @@ function Sim:advance(p,dt)
         p.moving=true
         p.fx,p.fz=dx,dz
     end
-    local q=self:target(p)
-    if q and dist(p,q)<=base.range and A.sight(p.x,p.z,q.x,q.z) then
-        p.fx,p.fz=q.x-p.x,q.z-p.z
-        if t>=p.attack and t>=p.cast and t>=p.hide and q.safe<=t then
-            p.safe=0
-            p.streak=(p.streak+1)%4
-            local crit=p.streak==0
-            p.attack=t+base.delay*(if p.rage>t then 0.58 else 1)
-            self:emit("swing",p,q,if crit then 1 else 0)
-            self:hit(p,q,base.hit+(if crit then 7 else 0)-(if p.mute>t then 4 else 0))
-        end
-    end
+    self:basic(p)
 end
 function Sim:step(dt)
     self.time+=dt

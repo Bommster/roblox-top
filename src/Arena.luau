@@ -19,7 +19,7 @@ local A = {
     Corsair={
         weapon="Twin Sabers",hp=165,speed=18.5,range=6.2,delay=0.48,hit=14,
         skills={
-            {name="Mist Veil",label="Sigilo",time=13,detail="Invisible 2,4 s. El primer golpe rompe el sigilo."},
+            {name="Mist Veil",label="Sigilo",time=13,detail="Invisible 2,4 s. Clic en el rival rompe el sigilo."},
             {name="Cross Rush",label="Aturdir",time=8,range=7,damage=10,detail="Dos tajos que aturden durante 0,85 s."},
             {name="Gale Cut",label="Corte",time=5,range=24,damage=28,detail="Corte a distancia. Con Flurry causa más daño."},
             {name="Flurry",label="Furia",time=12,detail="Ataques más rápidos y más velocidad por 4 s."},
@@ -69,6 +69,21 @@ function A.sight(x,z,u,v,padding)
     end
     return true
 end
+-- Snap a floor click to the quay or the near face of a blocked footprint.
+function A.destination(x,z,px,pz)
+    local r=A.radius+0.04
+    x=math.clamp(x,-A.width+r,A.width-r)
+    z=math.clamp(z,-A.depth+r,A.depth-r)
+    for _,b in A.cover do
+        local w,h=b[3]/2+r,b[4]/2+r
+        if math.abs(x-b[1])<w and math.abs(z-b[2])<h then
+            local dx,dz=px-b[1],pz-b[2]
+            if math.abs(dx)/w>math.abs(dz)/h then x=b[1]+math.sign(dx)*w
+            else z=b[2]+math.sign(dz)*h end
+        end
+    end
+    return x,z
+end
 -- Attack and cast information is shared between both renderers.
 function A.status(me,enemy,t)
     if me.stun>t then return "Aturdido" end
@@ -78,8 +93,8 @@ function A.status(me,enemy,t)
         if me.buffer then return skills[me.pending].name.." → "..skills[me.buffer].name end
         return skills[me.pending].name.." en espera"
     end
-    if me.hide>t then return "Sigilo · E o R para atacar" end
-    if not enemy then return "Elegí un objetivo" end
+    if me.hide>t then return "Sigilo · clic en el rival para atacar" end
+    if not enemy then return if me.moving then "En movimiento · sin ataque" else "Clic en el rival para atacar" end
     if enemy.safe>t then return "Objetivo protegido" end
     if not A.sight(me.x,me.z,enemy.x,enemy.z) then
         return if me.follow then "Rodeando cobertura" else "Cobertura"
@@ -87,6 +102,6 @@ function A.status(me,enemy,t)
     if A.dist(me.x-enemy.x,me.z-enemy.z)>A[me.class].range then
         return if me.follow then "En persecución" else "Básico fuera de alcance"
     end
-    return "Ataque automático"
+    return "Básicos activos"
 end
 return A

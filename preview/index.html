@@ -33,9 +33,44 @@ h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-h
 #cadence{position:absolute;bottom:96px;height:4px;width:144px;left:50%;transform:translateX(-50%);background:#152f3c;border-radius:5px;overflow:hidden}
 #cadence div{height:100%;background:#75ffdd}
 @media(max-width:650px),(max-height:520px){#cadence{bottom:67px}#notice{bottom:104px;font-size:14px}}
+#skills .armed{background:#765125;box-shadow:inset 0 0 0 2px #ffdc81}
+#skills .armed b,#stop b{color:#ffdc81}
+#hint[data-state="aim"]{color:#ffe48b;box-shadow:inset 0 0 0 1px #ffdb7c99}
+#hint[data-state="attack"]{color:#ffad96}
+#hint[data-state="move"]{color:#90ffdb}
+#hint{max-width:97vw;overflow:hidden;text-overflow:ellipsis}
+#reticle,#ping,#pointer{position:absolute;pointer-events:none;transform:translate(-50%,-50%);z-index:1}
+#reticle{--ink:#ff654c;width:76px;height:74px;filter:drop-shadow(0 1px 2px #46120c)}
+#reticle[data-mode=cast]{--ink:#ffdf68}
+#reticle i{position:absolute;width:16px;height:16px;border:3px solid var(--ink);border-width:3px 0 0 3px;border-top-left-radius:6px}
+#reticle i:nth-child(1){left:0;top:0}
+#reticle i:nth-child(2){right:0;top:0;transform:rotate(90deg)}
+#reticle i:nth-child(3){right:0;bottom:0;transform:rotate(180deg)}
+#reticle i:nth-child(4){left:0;bottom:0;transform:rotate(270deg)}
+#reticle[data-mode=attack]{animation:tracking 1s infinite alternate ease-in-out}
+@keyframes tracking{to{transform:translate(-50%,-50%) scale(.89)}}
+#ping{border-radius:50%;border:3px solid #68ffdb;width:44px;height:34px;box-shadow:0 0 0 2px #092d36,inset 0 0 0 2px #092d36}
+#ping:after{content:"";position:absolute;background:#fff6b2;left:50%;top:50%;transform:translate(-50%,-50%) rotate(45deg);width:9px;height:9px;box-shadow:0 0 0 2px #10455a}
+#pointer{z-index:4;width:38px;height:38px;filter:drop-shadow(0 1px 1px #061a27)}
+#pointer svg{position:absolute;inset:0}
+#pointer[data-mode=attack] .cast,#pointer[data-mode=cast] .attack{display:none}
+#pointer span{position:absolute;top:40px;left:50%;transform:translateX(-50%);font:bold 12px "Segoe UI";background:#112432ea;border-radius:6px;padding:3px 7px;color:#ffe598;white-space:nowrap}
+#pointer[data-mode=attack] span{color:#ffad96}
+#pointer[data-valid=yes] .cast circle{fill:#ffa43357;stroke:#fff}
+#skills button{touch-action:manipulation}
 </style>
 <body>
 <div id="labels"><div class="tag" id="tag1"></div><div class="tag" id="tag0"></div></div>
+<div id="ping" hidden></div>
+<div id="reticle" hidden><i></i><i></i><i></i><i></i></div>
+<div id="pointer" hidden>
+<svg class="attack" viewBox="0 0 40 40" fill="#ff7455" stroke="#471723" stroke-width="2" stroke-linejoin="round">
+<path d="M4 3 L13 5 29 23 24 28 6 12Z" fill="#fff5cc"/><path d="M4 3L26 25" stroke="#ee563b"/>
+<path d="M20 31L31 20 34 23 30 27 38 34 34 38 26 30 23 34Z"/>
+</svg>
+<svg class="cast" viewBox="0 0 40 40" fill="none" stroke-linecap="round"><circle cx="20" cy="20" r="14" stroke="#ffda62" stroke-width="2" fill="#3c1e158a"/>
+<path d="M9 9L31 31M31 9L9 31" stroke="#1a1522" stroke-width="6"/><path d="M9 9L31 31M31 9L9 31" stroke="#ffdc71" stroke-width="3"/></svg>
+<span></span></div>
 <section id="menu">
 <div class="sheet">
 <div class="eyebrow">✦ &nbsp; PRÁCTICA LOCAL &nbsp; / &nbsp; 5 MIN</div>
@@ -46,14 +81,14 @@ h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-h
 <div class="eyebrow">ACCESORIO INICIAL</div>
 <div class="row" id="items"><button class="on">Iron Charm<small>+25 de vida</small></button><button>Wind Charm<small>+2 de velocidad</small></button></div>
 <button id="start" disabled>Preparando el puerto…</button>
-<p id="controls">WASD o clic para moverte · T o clic en el rival para perseguir y atacar<br>Q E R F para habilidades · X para soltar el objetivo</p>
+<p id="controls">Clic en el piso para correr · Clic en el rival para atacar<br>Q E R F + clic para apuntar · X para detenerte</p>
 </div>
 </section>
 <section id="hud" hidden>
 <canvas id="chart" width="272" height="192" aria-label="Mapa del puerto"></canvas>
 <div id="stats"><div><b>Vos</b><span id="hp"></span><div class="meter"><div id="life"></div></div><small id="me"></small></div><div id="timer">05:00</div><div><b>Rook</b><span id="botHp"></span><div class="meter"><div id="botLife"></div></div><small id="bot"></small></div></div>
 <div id="banner"></div><div id="notice" hidden></div><div id="cadence"><div></div></div><div id="hint"></div>
-<div id="skills"><button></button><button></button><button></button><button></button><button id="lock"><b>T</b>Objetivo</button></div>
+<div id="skills"><button></button><button></button><button></button><button></button><button id="stop"><b>X</b>Detener</button></div>
 </section>
 <section id="finish" hidden><div class="sheet"><div class="eyebrow">FIN DE LA RONDA</div><h1 id="result"></h1><p id="score"></p><button id="replay">Volver a elegir clase</button></div></section>
 <!--SCRIPT-->

@@ -85,11 +85,13 @@ const skills=[
 const classes=['Corsair','Gunslinger'],keys=['Q','E','R','F']
 const buttons=[...$('skills').children]
 let selected=0,charm=1,active=false,now=0,phase='waiting',previous='',tick,screenData
-let queued=[],held=new Set(),zones=[],effects=[],lastMove=false
+let queued=[],zones=[],effects=[]
+let armed=0,cursor=null,destination=null,hitUntil=-1
+const canvas=renderer.domElement
 function refresh(){
   $('description').replaceChildren(...skills[selected].map(([s],i)=>{
     const d=document.createElement('div')
-    d.innerHTML='<kbd>'+keys[i]+'</kbd>'+s
+    d.innerHTML='<kbd>'+keys[i]+'</kbd>'+s+(selected===0&&(i===0||i===3)?' · propio':'')
     return d
   }))
   for(const [name,idx] of [['classes',selected],['items',charm-1]]){
@@ -108,8 +110,7 @@ function dispose(obj){
 let noticeUntil=0,locked=false,queuedSkill=0,nextSkill=0,basicAt=0,noticeText='',zoom=61,damageLane=0
 const triggered=[-1,-1,-1,-1]
 function start(){
-  held.clear()
-  lastMove=false
+  armed=0;cursor=destination=null;hitUntil=-1
   noticeUntil=0;basicAt=0;locked=false
   triggered.fill(-1)
   for(const v of rigs){dispose(v.g);dispose(v.mark)}
@@ -127,25 +128,107 @@ $('replay').onclick=()=>{ $('menu').hidden=false;$('finish').hidden=true }
 function command(name,x=0,z=0){
   if(active&&queued.length<6)queued.push([name,x,z])
 }
-$('lock').onclick=()=>command('lock')
-for(let i=0;i<4;i++)buttons[i].onclick=()=>command('skill',i+1)
-window.onkeydown=e=>{
-  if(e.repeat)return
-  const k=e.key.toUpperCase()
-  held.add(k)
-  if(keys.includes(k))command('skill',keys.indexOf(k)+1)
-  if(/^[1-4]$/.test(k))command('skill',Number(k))
-  if(k==='T')command('lock')
-  if(k==='X')command('release')
+function selectSkill(i){
+  if(!active||!screenData||screenData[0][4]<=0)return
+  if(armed===i){armed=0;return}
+  const p=screenData[0]
+  const left=p[14+i]-now
+  if(phase!=='fight')return
+  if(left>.25||p[9]>now+.25||p[10]>now+.25){
+    armed=0
+    noticeText=left>.25?skills[selected][i-1][0]+' · recarga '+left.toFixed(1)+' s':p[9]>now?'Aturdido':'Silencio'
+    noticeUntil=now+.83
+    return
+  }
+  if(selected===0&&(i===1||i===4)){
+    armed=0;command('skill',i)
+  }else{
+    armed=i
+    noticeUntil=0
+  }
 }
-window.onkeyup=e=>held.delete(e.key.toUpperCase())
-window.onblur=()=>held.clear()
+function stop(){
+  armed=0;destination=null;noticeUntil=0
+  command('release')
+}
+$('stop').onclick=stop
+for(let i=0;i<4;i++)buttons[i].onclick=()=>selectSkill(i+1)
+window.onkeydown=e=>{
+  if(e.repeat||!active||e.altKey||e.ctrlKey||e.metaKey)return
+  const k=e.key.toUpperCase()
+  if(keys.includes(k))selectSkill(keys.indexOf(k)+1)
+  if(/^[1-4]$/.test(k))selectSkill(Number(k))
+  if(k==='X')stop()
+  if(k==='ESCAPE')armed=0
+}
+window.onblur=()=>{armed=0;cursor=null}
 const vec=(...p)=>new T.Vector3(...p)
 const mouse=new T.Raycaster()
-renderer.domElement.onpointerdown=e=>{
-  if(!active||!screenData)return
-  const pt=project(rigs[0].g.position.clone().add(vec(0,3,0)))
-  if(Math.hypot(pt.x-e.clientX,pt.y-e.clientY)<42){command('lock');return}
+function enemyBounds(){
+  if(!active||!screenData||!rigs[0].g.visible||screenData[1][4]<=0)return null
+  const feet=rigs[0].g.position.clone()
+  const head=project(feet.clone().add(vec(0,7,0)))
+  const base=project(feet)
+  const height=Math.abs(base.y-head.y)
+  // The model leans away from the screen center in perspective. Include both
+  // the foot ring and the nameplate, even at the left/right edge of the screen.
+  const spanX=Math.abs(head.x-base.x)
+  return {x:(head.x+base.x)/2,y:(head.y+base.y)/2,
+    w:Math.max(23,height*.51)+spanX/2,h:height*.5+10}
+}
+function overEnemy(pt,box){
+  if(!pt||!box)return false
+  const pad=pt.touch?12:0
+  return Math.abs(pt.x-box.x)<box.w+pad&&Math.abs(pt.y-box.y)<box.h+pad
+}
+function updatePointer(){
+  const live=active&&phase==='fight'&&screenData&&screenData[0][4]>0
+  const box=live?enemyBounds():null
+  const over=overEnemy(cursor,box)
+  const pointer=$('pointer'),reticle=$('reticle')
+  const custom=live&&cursor&&!cursor.touch&&(armed||over)
+  canvas.style.cursor=custom?'none':'default'
+  pointer.hidden=!custom
+  if(custom){
+    pointer.style.left=cursor.x+'px';pointer.style.top=cursor.y+'px'
+    pointer.dataset.mode=armed?'cast':'attack'
+    pointer.dataset.valid=over?'yes':'no'
+    pointer.lastElementChild.textContent=armed?skills[selected][armed-1][0]:locked?'Atacando':'Atacar'
+  }
+  const queuedTarget=queuedSkill&&(selected===1||queuedSkill===2||queuedSkill===3)
+  reticle.hidden=!box||!(locked||over||queuedTarget)
+  if(!reticle.hidden){
+    reticle.dataset.mode=armed&&over||queuedTarget&&!locked?'cast':locked?'attack':'hover'
+    reticle.style.left=box.x+'px';reticle.style.top=box.y+'px'
+    reticle.style.width=(box.w*2+8)+'px';reticle.style.height=(box.h*2+6)+'px'
+    reticle.style.opacity=locked||armed||queuedSkill?'1':'.62'
+  }
+  const ping=$('ping')
+  ping.hidden=!destination||!live||now-destination.at>.62
+  if(!ping.hidden){
+    const f=(now-destination.at)/.62
+    place(ping,destination.pos.clone())
+    ping.style.opacity=String(1-f*f)
+    ping.style.transform='translate(-50%,-50%) scale('+(1.27-.63*f)+')'
+  }
+}
+function position(e){return {x:e.clientX,y:e.clientY,touch:e.pointerType==='touch'}}
+canvas.onpointermove=e=>{cursor=position(e);updatePointer()}
+canvas.onpointerleave=()=>{cursor=null;updatePointer()}
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.onpointerdown=e=>{
+  if(!active||!screenData||phase!=='fight'||screenData[0][4]<=0)return
+  if(e.button===2){armed=0;updatePointer();return}
+  if(e.button!==0)return
+  cursor=position(e)
+  const selectedSkill=armed
+  armed=0;noticeUntil=0
+  if(overEnemy(cursor,enemyBounds())){
+    destination=null
+    if(selectedSkill)command('skill',selectedSkill,1)
+    else command('attack')
+    return
+  }
   mouse.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
   const goal=mouse.ray.intersectPlane(new T.Plane(vec(0,1,0),0),vec())
   if(goal)command('go',goal.x,goal.z)
@@ -160,6 +243,7 @@ function place(el,v){
 }
 function fx(event){
   const [kind,a,b,n,x,z,u,v,lag]=event.split(',')
+  if(kind==='swing'&&+a===1)hitUntil=now+.22
   if(kind==='hit'){
     const el=document.createElement('div')
     el.className='damage'
@@ -222,7 +306,7 @@ function draw(dt){
       if(!g.visible){rig.init=false;continue}
       pose(rig,a,dt)
       rig.mark.position.set(rig.base.x,.64,rig.base.z)
-      const condition=['Aturdido','Silencio','Furia','Sigilo','Protección','Lento'].find((_,i)=>a[i+9]>now)
+      const condition=a[12]>now?'Sigilo':['Aturdido','Silencio','Furia','Sigilo','Protección','Lento'].find((_,i)=>a[i+9]>now)
       tag.textContent=condition||(id?'Vos':(locked?'▼ Rook':'Rook'))
       tag.style.color=id?'#98ffdb':'#fff1d1'
       place(tag,g.position.clone().add(vec(0,7,0)))
@@ -253,11 +337,12 @@ function draw(dt){
   }else{
     camera.position.set(48,75,53); camera.lookAt(-5,0,-3)
   }
+  updatePointer()
   renderer.render(scene,camera)
 }
 const chart=$('chart').getContext('2d')
 chart.setTransform(2,0,0,2,136,96)
-$('chart').onclick=()=>command('lock')
+$('chart').onpointerdown=e=>e.stopPropagation()
 function updateUI(p,q,end,status){
   chart.clearRect(-68,-48,136,96)
   chart.fillStyle='#68818a'
@@ -277,11 +362,17 @@ function updateUI(p,q,end,status){
   $('bot').textContent=rigs[0].name+' · '+q[6]+' bajas'
   const sec=Math.max(0,Math.ceil(end-now))
   $('timer').textContent=[Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')
-  $('hint').textContent=(q[4]<=0?'Rook reaparece en '+Math.ceil(q[7]-now)+' s':status)+'   ·   '+Math.round(Math.hypot(p[0]-q[0],p[1]-q[1]))+' studs'
+  if(p[4]<=0||phase!=='fight')armed=0
+  const distance=Math.round(Math.hypot(p[0]-q[0],p[1]-q[1]))
+  const hint=$('hint')
+  hint.dataset.state=armed?'aim':locked?'attack':p[8]?'move':'idle'
+  hint.textContent=armed?skills[selected][armed-1][0]+' · clic en el rival':
+    q[4]<=0?'Rook reaparece en '+Math.max(1,Math.ceil(q[7]-now))+' s':
+    (now<hitUntil&&locked?'¡Golpe!':status)+'   ·   '+distance+' studs'
   $('notice').hidden=now>noticeUntil||phase!=='fight'||p[4]<=0
   $('notice').textContent=noticeText
   const basicDelay=(selected===0 ? .48:.82)*(p[11]>now ? .58:1)
-  $('cadence').hidden=!locked||phase!=='fight'||p[4]<=0
+  $('cadence').hidden=(!locked&&now>basicAt+.28)||phase!=='fight'||p[4]<=0
   $('cadence').firstElementChild.style.width=Math.min(100,Math.max(0,(1-(basicAt-now)/basicDelay)*100))+'%'
   const banner=$('banner')
   banner.hidden=phase!=='ready'&&p[4]>0
@@ -291,18 +382,15 @@ function updateUI(p,q,end,status){
     const html='<b>'+(nextSkill===i+1?'2°':queuedSkill===i+1?'…':cd>0?cd.toFixed(1):keys[i])+'</b>'+skills[selected][i][1]
     if(b.innerHTML!==html)b.innerHTML=html
     b.classList.toggle('cool',cd>0||p[9]>now||p[10]>now)
+    b.classList.toggle('armed',armed===i+1)
     b.classList.toggle('pending',queuedSkill===i+1||nextSkill===i+1)
     b.classList.toggle('used',now-triggered[i]<.47)
   }
 }
 async function step(dt){
-  const horizontal=Number(held.has("D"))-Number(held.has("A"))
-  const vertical=Number(held.has("S"))-Number(held.has("W"))
   const [action,x,z]=queued.shift()||['',0,0]
-  const move=Boolean(horizontal||vertical)
-  const args=await tick(dt,action,x||0,z||0,move||lastMove,horizontal,vertical)
-  lastMove=move
-  const [stage,time,end,left,right,events,areas,status,result,mine,theirs,strokes,message,pending,lock,next,buffer]=args
+  const args=await tick(dt,action,x||0,z||0)
+  const [stage,time,end,left,right,events,areas,status,result,mine,theirs,strokes,message,pending,lock,next,buffer,goalX,goalZ]=args
   locked=lock;queuedSkill=pending;basicAt=next;nextSkill=buffer
   if(message){noticeUntil=time+.83;noticeText=message}
   rigs[0].pose=theirs.split(',').map(Number)
@@ -310,6 +398,7 @@ async function step(dt){
   trails(strokes)
   const p=left.split(',').map(Number),q=right.split(',').map(Number)
   now=time;phase=stage
+  if(action==="go")destination={at:time,pos:vec(goalX,.65,goalZ)}
   screenData=[p,q,status]
   if(events)events.split('|').forEach(fx)
   if(areas!==previous){

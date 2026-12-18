@@ -71,6 +71,7 @@ function HUD.new(player,cmd,touch)
     local clock=center(text(top,230,6,136,32,"05:00",26,amber,black))
     local mode=center(text(top,228,38,140,24,"PRÁCTICA",12,soft,bold))
     local chart=panel(hud,0,0,144,108,navy,11)
+    chart.Active=true
     local chartScale=scale(chart)
     local field=panel(chart,8,8,128,92,"2C4956",6)
     local pins={}
@@ -86,9 +87,7 @@ function HUD.new(player,cmd,touch)
             seen[id]=true
             local pin=pins[id]
             if not pin then
-                pin=button(field,0,0,10,10,"",function()
-                    if id~=me.id then cmd:FireServer("focus",id) end
-                end)
+                pin=panel(field,0,0,10,10,green,5)
                 pin.AnchorPoint=Vector2.new(0.5,0.5)
                 pin.BackgroundColor3=col(if id==me.id then green else red)
                 pins[id]=pin
@@ -106,12 +105,12 @@ function HUD.new(player,cmd,touch)
     local fill=panel(meter,0,0,160,4,green,2)
     local slots={}
     for i=1,4 do
-        local b=button(strip,8+(i-1)*97,8,90,67,"",function()cmd:FireServer("skill",i) end)
+        local b=button(strip,8+(i-1)*97,8,90,67,"",function()self:choose(i) end)
         local hot=center(text(b,0,7,90,24,keys[i],19,green,black))
         local name=center(text(b,0,34,90,23,"",13,ink,bold))
         slots[i]={b=b,hot=hot,name=name}
     end
-    local lock=button(strip,397,8,96,67,"OBJETIVO",function()cmd:FireServer("focus","nearest")end)
+    local lock=button(strip,397,8,96,67,if touch then "DETENER" else "X  /  PARAR",function()self:stop()end)
     lock.TextSize=13;lock.TextColor3=col(amber)
     local help=center(text(hud,0,0,720,28,"",14,ink,bold))
     help.TextStrokeTransparency=0.38
@@ -123,12 +122,36 @@ function HUD.new(player,cmd,touch)
     local note=center(text(banner,8,45,369,24,"",14,ink))
     local switch=button(banner,55,82,275,37,"Elegir equipo",function()self.open=true end)
     switch.Visible=false
-    local joystick=panel(hud,0,0,106,106,navy,53)
-    align(joystick,0,1,24,-22)
-    joystick.Visible=touch;joystick.BackgroundTransparency=0.26
-    local knob=panel(joystick,0,0,46,46,green,23)
-    align(knob,0.5,0.5,0,0)
-    self.stick=joystick;self.knob=knob
+    -- A non-interactive overlay in viewport coordinates, aligned to the mouse.
+    local overlay=Instance.new("ScreenGui")
+    overlay.IgnoreGuiInset=true;overlay.ResetOnSpawn=false;overlay.DisplayOrder=8
+    overlay.Name="CombatPointer";overlay.Parent=screen.Parent
+    local pointer=panel(overlay,0,0,36,36)
+    pointer.BackgroundTransparency=1;pointer.Visible=false
+    local tip=panel(pointer,-46,39,128,22,navy,7)
+    local hint=center(text(tip,0,0,128,22,"",13,amber,bold))
+    local cross={}
+    for i=1,2 do
+        local stroke=panel(pointer,15,1,6,34,navy,3)
+        stroke.Rotation=if i==1 then 45 else -45
+        cross[i]=panel(stroke,1,1,4,32,amber,2)
+        local guard=panel(stroke,-4,23,14,4,red,2)
+        guard.Name="Guard"
+    end
+    function self:pointer(pt,over)
+        local show=pt~=nil and (over or self.armed~=nil)
+        pointer.Visible=show
+        if not show then return false end
+        pointer.Position=pos(pt.X-18,pt.Y-18)
+        local aim=self.armed~=nil
+        for _,bar in cross do
+            bar.BackgroundColor3=col(if aim then amber else ink)
+            bar.Parent.Guard.Visible=not aim
+        end
+        hint.TextColor3=col(if aim then amber else red)
+        hint.Text=if aim then A[self.me.class].skills[self.armed].name else (if self.packet.target and self.packet.target~=-1 then "Atacando" else "Atacar")
+        return true
+    end
     local shade=panel(root,0,0,1,1,"061625")
     shade.Size=root.Size;shade.BackgroundTransparency=0.32
     local menu=panel(shade,0,0,630,430,navy,16)
@@ -178,18 +201,14 @@ function HUD.new(player,cmd,touch)
     refresh()
     local function resize()
         local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y
-        local portrait=h>w
         topScale.Scale=math.clamp(math.min((w-14)/596,h/420),0.35,1.17)
         chartScale.Scale=math.clamp(math.min(w/950,h/610),0.56,1.1)
         align(chart,1,0,-10,if w>1060 then 10 else math.floor(69*topScale.Scale)+17)
         menuScale.Scale=math.clamp(math.min((w-16)/630,(h-18)/430),0.36,1.25)
         bannerScale.Scale=math.min(1,math.max(0.45,(w-16)/385))
-        local s=math.clamp(math.min((w-(if touch and not portrait then 165 else 16))/501,h/365),0.43,1.12)
+        local s=math.clamp(math.min((w-16)/501,h/365),0.43,1.12)
         stripScale.Scale=s
-        if touch then
-            align(strip,1,1,-10,-12)
-            align(joystick,0,1,19,if portrait then -109 else -18)
-        else align(strip,0.5,1,0,-14) end
+        align(strip,0.5,1,0,-14)
         help.Size=UDim2.fromOffset(math.min(720,w-10),28)
         help.TextSize=if w<600 then 12 else 14
         align(help,0.5,1,0,-math.floor(83*s)-16)
@@ -202,11 +221,36 @@ function HUD.new(player,cmd,touch)
         msg=s;msgEnd=os.clock()+0.82
     end
     function self:menu() return shade.Visible end
+    function self:choose(i)
+        if not self.live then return end
+        if self.armed==i then self.armed=nil;return end
+        local sk=A[self.me.class].skills[i]
+        self.armed=nil
+        if not sk.range then cmd:FireServer("skill",i);return end
+        local left=(self.packet.cd[i] or 0)-self.time
+        if left>0.25 then self:notify(sk.name.." · recarga "..string.format("%.1f s",left))
+        elseif self.me.stun>self.time+0.25 then self:notify("Aturdido")
+        elseif self.me.mute>self.time+0.25 then self:notify("Silencio")
+        else self.armed=i;msgEnd=0 end
+    end
+    function self:enemy(id)
+        if not self.live then return end
+        if self.armed then cmd:FireServer("skill",self.armed,id)
+        else cmd:FireServer("focus",id) end
+        self.armed=nil;msgEnd=0
+    end
+    function self:stop()
+        self.armed=nil;msgEnd=0
+        cmd:FireServer("focus",false)
+    end
     function self:update(packet,me,enemy,now)
         local phase=packet.phase
         if phase~="results" then self.open=false end
         shade.Visible=me==nil or self.open
         hud.Visible=not shade.Visible
+        self.live=hud.Visible and me.hp>0 and phase=="fight"
+        self.me,self.packet,self.time=me,packet,now
+        if not self.live then self.armed=nil end
         if shade.Visible then
             enter.Text=if me then "Confirmar para la próxima ronda" else "Entrar al puerto"
             if me then foot.Text="Nueva ronda en "..math.max(0,math.ceil(packet.finish-now)).." s"
@@ -222,7 +266,7 @@ function HUD.new(player,cmd,touch)
         end
         health(1,me);health(2,enemy)
         local period=A[me.class].delay*(if me.rage>now then 0.58 else 1)
-        meter.Visible=enemy~=nil and phase=="fight" and me.hp>0
+        meter.Visible=(enemy~=nil or (packet.attack or 0)+0.28>now) and self.live
         fill.Size=UDim2.fromScale(math.clamp(1-((packet.attack or 0)-now)/period,0,1),1)
         updateChart(packet,me)
         local sec=math.max(0,math.ceil(packet.finish-now))
@@ -231,10 +275,10 @@ function HUD.new(player,cmd,touch)
         for i,sk in A[me.class].skills do
             local ui=slots[i]
             local left=math.max(0,(packet.cd[i] or 0)-now)
-            ui.hot.Text=if packet.buffer==i then "2°" elseif packet.pending==i then "…" elseif left>0 then string.format("%.1f",left) elseif touch then tostring(i) else keys[i]
+            ui.hot.Text=if self.armed==i then "×" elseif packet.buffer==i then "2°" elseif packet.pending==i then "…" elseif left>0 then string.format("%.1f",left) elseif touch then tostring(i) else keys[i]
             ui.hot.TextColor3=col(if left>0 or me.stun>now or me.mute>now then soft else green)
             ui.name.Text=sk.label
-            ui.b.BackgroundColor3=col(if packet.pending==i or packet.buffer==i then "81551B" elseif left>0 then "122331" else card)
+            ui.b.BackgroundColor3=col(if self.armed==i then "936325" elseif packet.pending==i or packet.buffer==i then "81551B" elseif left>0 then "122331" else card)
         end
         banner.Visible=phase~="fight" or me.hp<=0
         switch.Visible=phase=="results"
@@ -251,10 +295,13 @@ function HUD.new(player,cmd,touch)
         end
         me.pending=packet.pending;me.buffer=packet.buffer;me.follow=packet.follow
         local state=A.status(me,enemy,now)
-        if os.clock()<msgEnd then help.Text=msg
+        help.TextColor3=col(if self.armed then amber elseif enemy then red else green)
+        if self.armed then help.Text=A[me.class].skills[self.armed].name.." · elegí al rival"
+        elseif enemy and self.hitAt and now-self.hitAt<0.22 then help.Text="¡Golpe!"
+        elseif os.clock()<msgEnd then help.Text=msg
         elseif me.stun>now or me.mute>now or me.hide>now or me.pending then help.Text=state
         elseif not enemy then
-            help.Text=if touch then "Tocá a tu rival o pulsá OBJETIVO" else "T o clic en el rival para atacar y seguirlo   /   WASD para moverte"
+            help.Text=if me.moving then state elseif touch then "Tocá el piso para correr o al rival para atacar" else "Clic en el piso para correr   /   Clic en el rival para atacar"
         else
             local d=A.dist(me.x-enemy.x,me.z-enemy.z)
             help.Text=state.."   ·   "..math.floor(d).." studs"..(if touch then "" else "    /    X suelta el objetivo")

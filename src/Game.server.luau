@@ -27,14 +27,14 @@ cmd.OnServerEvent:Connect(function(player,op,x,z)
     local now=match.time
     user.budget=math.min(30,user.budget+(now-user.last)*25)
     user.last=now
-    local cost=if op=="go" then 5 else 1
+    local cost=if op=="go" then 2 else 1
     if user.budget<cost then return end
     user.budget-=cost
     if op=="hello" then user.ui=true
     elseif op=="join" then
         user.ui=true
         match:join(user.id,player.DisplayName,x,z)
-    elseif op=="skill" then
+    elseif op=="skill" or op=="focus" then
         local ok,reason=match:command(user.id,op,x,z)
         if ok==false then out:FireClient(player,false,reason) end
     else match:command(user.id,op,x,z) end

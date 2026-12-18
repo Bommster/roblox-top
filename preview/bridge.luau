@@ -12,21 +12,24 @@ local function buildPractice(A,Sim)
             a.stun,a.mute,a.rage,a.hide,a.safe,a.slow,table.unpack(a.cd)},",")
     end
     local left=0
-    return function(dt,action,x,z,motion,dx,dz)
+    return function(dt,action,x,z)
         local message=""
+        local gx,gz=0,0
         if action=="Corsair" or action=="Gunslinger" then
             s=Sim.new()
             visuals=Motion.new()
             s:join(1,"Vos",action,x)
             left=0
-        elseif action=="lock" then s:command(1,"focus","nearest")
+        elseif action=="attack" then s:command(1,"focus",0)
         elseif action=="release" then s:command(1,"focus",false)
-        elseif action=="go" then s:command(1,"go",x,z)
+        elseif action=="go" then
+            local me=s.people[1]
+            gx,gz=A.destination(x,z,me.x,me.z)
+            s:command(1,"go",gx,gz)
         elseif action=="skill" then
-            local ok,reason=s:command(1,"skill",x)
+            local ok,reason=s:command(1,"skill",x,if z==1 then 0 else nil)
             if ok==false then message=reason end
         end
-        if motion then s:command(1,"move",dx,dz) end
         left+=dt
         while left>=A.tick do s:step(A.tick);left-=A.tick end
         local events,zones={},{}
@@ -53,7 +56,7 @@ local function buildPractice(A,Sim)
             end
         end)
         return s.phase,time,s.untilTime,pack(p),pack(q),table.concat(events,"|"),table.concat(zones,"|"),status,s.result,
-            pose(1,time),pose(0,time),table.concat(strokes,"|"),message,p.pending or 0,p.locked,p.attack,p.buffer or 0
+            pose(1,time),pose(0,time),table.concat(strokes,"|"),message,p.pending or 0,p.locked,p.attack,p.buffer or 0,gx,gz
     end
 end
 return buildPractice(A,Sim)

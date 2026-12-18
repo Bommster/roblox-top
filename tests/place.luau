@@ -126,8 +126,9 @@ local function event()
     return {Connect=function(self,callback) self.fire=callback end}
 end
 local incoming=event()
-local input={TouchEnabled=false,InputBegan=event(),InputChanged=event(),InputEnded=event(),TouchTap=event(),
-    GetFocusedTextBox=function() return nil end, IsKeyDown=function(_,k) return k==r.Enum.KeyCode.D end}
+local cursor=r.Vector2.new(250,300)
+local input={TouchEnabled=false,MouseEnabled=true,InputBegan=event(),TouchTap=event(),
+    GetFocusedTextBox=function() return nil end,GetMouseLocation=function() return cursor end}
 local lastAction
 local function branch(children)
     function children:WaitForChild(k) return assert(self[k],k) end
@@ -140,7 +141,11 @@ local services={
     RunService={BindToRenderStep=function(_,_,_,callback) render=callback end},
     ReplicatedStorage=branch({Arena=A,Snapshot={OnClientEvent=incoming},Command=command})
 }
-local scene=branch({Harbor=world.Harbor,CurrentCamera={ViewportSize=r.Vector2.new(1280,720)}})
+local scene=branch({Harbor=world.Harbor,CurrentCamera={
+    ViewportSize=r.Vector2.new(1280,720),
+    WorldToViewportPoint=function(_,v) return r.Vector3.new(610,390-v.Y*9,1),true end,
+    ViewportPointToRay=function() return {Origin=r.Vector3.new(-18,27,0),Direction=r.Vector3.new(0,-1,0)} end
+}})
 local context=table.clone(env)
 context.game={GetService=function(_,k) return assert(services[k],k) end}
 context.script={Parent=branch({Look=look,HUD=hud})}
@@ -153,13 +158,35 @@ local sample={id=1,actors=fighters,fx={},zones={},ranking=fighters,phase="fight"
 incoming.fire(sample)
 render(1/30)
 assert(scene.CurrentCamera.CameraType==r.Enum.CameraType.Scriptable)
-assert(lastAction[1]=="move" and lastAction[2]==1 and lastAction[3]==0)
-for i,k in {"Q","E","R","F"} do
-    input.InputBegan.fire({KeyCode=r.Enum.KeyCode[k]},false)
-    assert(lastAction[1]=="skill" and lastAction[2]==i)
+for _,key in {"W","A","S","D","T","R"} do
+    input.InputBegan.fire({KeyCode=r.Enum.KeyCode[key]},false)
 end
-input.InputBegan.fire({KeyCode=r.Enum.KeyCode.T},false)
-assert(lastAction[1]=="focus" and lastAction[2]=="nearest")
+assert(lastAction[1]=="hello","A key sent an implicit attack or movement")
+render(1/60)
+assert(input.MouseIconEnabled==false)
+cursor=r.Vector2.new(610,360)
+local click={UserInputType=r.Enum.UserInputType.MouseButton1}
+input.InputBegan.fire(click,false)
+assert(lastAction[1]=="skill" and lastAction[2]==3 and lastAction[3]==2)
+input.InputBegan.fire(click,false)
+assert(lastAction[1]=="focus" and lastAction[2]==2)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.Q},false)
+assert(lastAction[1]=="skill" and lastAction[2]==1 and not lastAction[3])
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.E},false)
+input.TouchTap.fire({cursor},false)
+assert(lastAction[1]=="skill" and lastAction[2]==2 and lastAction[3]==2)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.X},false)
+assert(lastAction[1]=="focus" and lastAction[2]==false)
+local mark
+look.waypoint=function(x,z) mark={x,z} end
+cursor=r.Vector2.new(110,310)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.R},false)
+input.InputBegan.fire(click,false)
+assert(lastAction[1]=="go" and lastAction[2]==-18 and lastAction[3]==0)
+assert(mark[1]==-18 and mark[2]==0)
+cursor=r.Vector2.new(610,360)
+input.InputBegan.fire(click,false)
+assert(lastAction[1]=="focus" and lastAction[2]==2,"Ground did not cancel the aiming cursor")
 sample.actors={fighters[1]}
 sample.target=-1
 incoming.fire(sample)
@@ -167,4 +194,4 @@ render(1/30)
 sample.actors=fighters
 incoming.fire(sample)
 render(1/30)
-print("PASS client startup, camera, keyboard input and disappearing/reappearing rival (mock services)")
+print("PASS client startup, camera, click targeting, touch, no WASD/T, and stealth (mock services)")

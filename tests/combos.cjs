@@ -6,7 +6,7 @@ const {pathToFileURL}=require('node:url')
 const path=require('node:path')
 const fs=require('node:fs')
 const capture=process.env.CAPTURE==='1'
-const out=path.resolve('build/frames')
+const out=path.resolve('build/frames03')
 fs.mkdirSync(out,{recursive:true})
 let frame=0
 async function run(){
@@ -37,26 +37,49 @@ async function run(){
         [...document.querySelectorAll('#skills .cool')].length,el('timer').textContent]
      },[dt,k])
    }
+   const floor=async(x,y)=>page.mouse.click(x,y)
+   async function target(click){
+     const p=await page.locator('#tag0').boundingBox()
+     assert(p,'Missing Rook')
+     const x=p.x+p.width/2,y=p.y+p.height/2+28
+     assert(x>0&&x<1080,'Enemy off screen at '+x)
+     await page.mouse.move(x,y)
+     if(click)await page.mouse.click(x,y)
+   }
    await step(.05)
-   const first=await step(.1,'t')
-   assert(first[0].includes('En persecución'))
-   for(let j=0;j<39;j++)await step(.16)
-   const plan=gun?{7:'q',23:'e',39:'r',58:'f'}:{4:'f',16:'q',37:'e',68:'r'}
+   for(let j=0;j<33;j++)await step(.16)
+   await floor(1000,325)
+   for(let j=0;j<12;j++)await step(.155)
    const seen=new Set()
    const label=gun?'gun':'blade'
-   for(let j=0;j<143;j++){
-     const data=await step(1/30,plan[j])
+   const keys=gun?{0:'q',35:'e',69:'r',98:'f'}:{2:'f',12:'q',41:'e',65:'r'}
+   const clicks=gun?[6,16,41,51,76,86,106,120,152]:[29,49,73]
+   const retreat=gun?[20,55,91,125,157]:[]
+   let hits=0,confirmed=0,stopped=0
+   for(let j=0;j<177;j++){
+     if(retreat.includes(j))await floor(258,j<90?349:470)
+     if(clicks.includes(j))await target(true)
+     if(clicks.some(i=>j>=i-5&&j<i))await target(false)
+     const data=await step(1/30,keys[j])
      if(data[1])seen.add(data[1])
-     if(plan[j])console.log(label,j,...data)
-     if(j===23&&gun)assert(data[0].includes('Chain Shot → Powder Seal'))
-     if(j===75){
-       assert.equal(data[4],4)
-       assert(parseInt(data[3],10)<(gun?150:100))
+     if(clicks.includes(j)||retreat.includes(j)||keys[j]||j%30===0)console.log(label,j,...data)
+     if(data[0].includes('¡Golpe!'))hits++
+     if(gun&&retreat.includes(j)){
+       assert(!data[0].includes('activos'))
+       if(data[0].includes('sin ataque'))stopped++
      }
-     if(j===135&&!gun)assert.equal(parseInt(data[3],10),0)
-     if(capture)await page.screenshot({path:path.join(out,String(frame++).padStart(4,'0')+'.jpg'),type:'jpeg',quality:92})
-     if([11,22,30,43,51,63,72,79,92,112,136].includes(j))await page.screenshot({path:'build/'+label+j+'.png'})
+     if(gun&&[16,51,86,120,152].includes(j)&&/Golpe|activos/.test(data[0]))confirmed++
+     if(gun&&j===6)assert.equal(parseInt(data[3]),180)
+     if(gun&&j===14)assert.equal(parseInt(data[3]),180,'spell enabled unexpected basics')
+     if(gun&&j===30)assert.equal(parseInt(data[3]),166,'floor click did not cancel')
+     if(gun&&j===35)assert.equal(data[4],1,'arming should not spend cooldown')
+     if(!gun&&j===27)assert(data[0].includes('Sigilo'))
+     if(!gun&&j===29)assert(!data[0].includes('Sigilo'))
+     if(capture&&(gun?j<160:j<119))await page.screenshot({path:path.join(out,String(frame++).padStart(4,'0')+'.jpg'),type:'jpeg',quality:92})
+     if([0,14,27,44,54,66,77,96,104,112,123,143,158,170].includes(j))await page.screenshot({path:'build/'+label+j+'.png'})
    }
+   assert(hits>0,'no basic hit visible')
+   if(gun)assert(confirmed>=3&&stopped>=3,'failed shoot and move sequence')
    const names=gun?['Chain Shot','Powder Seal','Deadeye','Fire Flask']:['Flurry','Mist Veil','Cross Rush','Gale Cut']
    assert.deepEqual([...seen],names)
    console.log('PASS',label,...seen)

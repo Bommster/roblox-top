@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | 1. Entorno y proyecto | Instalar Roblox Studio, preparar compilación local y control de versiones. | Abrir un archivo de lugar editable con todos sus scripts, sin precisar plugins. |
 | 2. Puerto | Plaza, muelle, almacenes, calles con coberturas y caminos alternativos. | Cruzar el mapa con cámara elevada sin perder de vista al personaje. |
-| 3. Duelo | Movimiento por teclado, clic o toque, selección manual, ataque básico automático y combate validado por el servidor. | Un obstáculo corta el disparo. Salir del alcance detiene los golpes. |
+| 3. Duelo | Movimiento por clic o toque, selección manual, ataque básico automático y combate validado por el servidor. | Un obstáculo corta el disparo. Salir del alcance detiene los golpes. |
 | 4. Clases | **Corsair** con dos espadas y **Gunslinger** con pistola. Cuatro habilidades por clase. | Cada clase puede iniciar, responder y escapar de un encuentro. |
 | 5. Equipo | Armas iniciales y elección de un accesorio. | El equipo tiene un efecto comprobable sobre el personaje. |
 | 6. Partida | Rondas de cinco minutos, marcador, desenlace y revancha. Rival de práctica al probar a solas. | Jugar dos rondas seguidas y pasar de práctica a PvP sin reiniciar. |
@@ -31,6 +31,12 @@ Se generaron el lugar editable de Roblox y la práctica local. Pasaron las prueb
 - Al seleccionar al rival, el personaje se acerca y mantiene el ataque básico. WASD permite controlar la distancia y X cancela la persecución.
 - Los ataques alternan espadas o muestran el retroceso de la pistola. Las ocho habilidades tienen gestos o efectos diferenciados. Se muestra el motivo de los rechazos y el orden de hasta dos habilidades en espera.
 - Se verificaron ambos combos en Chrome y las animaciones del lugar compilado con servicios simulados. Queda pendiente probar el PvP en Studio y ajustar el balance con dos personas.
+
+## Versión 0.3 · Selección manual y kiteo
+
+- El clic sobre un rival empieza los ataques básicos. Un clic en el terreno los interrumpe y permite retirarse sin cambiar el tiempo de recarga. Se retiraron el movimiento por teclado y la selección del rival más cercano.
+- Cada habilidad ofensiva necesita que el jugador haga clic sobre su objetivo. El sigilo y la furia de Corsair se activan en el propio personaje.
+- Se verificaron el ciclo de atacar y correr, la cancelación, la pérdida de sigilo, los objetivos múltiples y el control por mouse y tacto simulado. Queda pendiente validar el comportamiento con latencia real en Studio.
 
 ## Siguiente prueba de diseño
 

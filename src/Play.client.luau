@@ -15,10 +15,6 @@ local visual,zones={},{}
 local snapshot,received=nil,0
 local mine,target=nil,nil
 local V=Vector3.new
-local previous=Vector2.zero
-local lastInput=0
-local moveAt=0
-local dragging,stick=nil,Vector2.zero
 local cover=workspace:WaitForChild("Harbor"):WaitForChild("Cover")
 local walls={}
 for i in A.cover do
@@ -60,6 +56,7 @@ net.OnClientEvent:Connect(function(packet,msg)
     end
     for _,event in packet.fx do
         Look.action(event,visual,packet.t)
+        if event.kind=="swing" and event.actor==packet.id then ui.hitAt=packet.t end
         if event.kind=="skill" and event.actor==packet.id and mine then
             ui:notify(A[mine.class].skills[event.n].name)
         end
@@ -79,64 +76,63 @@ net.OnClientEvent:Connect(function(packet,msg)
     roofs(packet.actors)
     ui:update(packet,mine,target,packet.t)
 end)
-local function pointAt(pos)
-    if not mine or ui:menu() then return end
-    local pick,best=nil,if touch then 51 else 36
+-- The cursor and the click share a hit test on the rendered character.
+local function pickAt(pos,pad)
+    local pick,best=nil,math.huge
     for _,a in snapshot.actors do
-        if a.id~=mine.id and a.hp>0 then
-            local pix,visible=camera:WorldToViewportPoint(V(a.x,3.1,a.z))
-            local d=(Vector2.new(pix.X,pix.Y)-pos).Magnitude
-            if visible and d<best then pick=a.id;best=d end
+        if a.id~=mine.id and a.hp>0 and visual[a.id] then
+            local at=visual[a.id].pos
+            local center,visible=camera:WorldToViewportPoint(at+V(0,3.4,0))
+            if not visible then continue end
+            local top=camera:WorldToViewportPoint(at+V(0,7,0))
+            local foot=camera:WorldToViewportPoint(at)
+            local height=math.abs(top.Y-foot.Y)
+            local width=math.max(23,height*0.51)+math.abs(top.X-foot.X)/2
+            local dx=math.abs((top.X+foot.X)/2-pos.X)
+            local dz=math.abs((top.Y+foot.Y)/2-pos.Y)
+            if dx<=width+pad and dz<=height*0.5+10+pad then
+                local d=dx*dx+dz*dz
+                if d<best then pick=a.id;best=d end
+            end
         end
     end
-    if pick then cmd:FireServer("focus",pick);return end
+    return pick
+end
+local function pointAt(pos,pad)
+    if not ui.live or not camera then return end
+    local pick=pickAt(pos,pad)
+    if pick then ui:enemy(pick);return end
+    ui.armed=nil
     local ray=camera:ViewportPointToRay(pos.X,pos.Y)
     if ray.Direction.Y>=0 then return end
     local spot=ray.Origin-ray.Direction*(ray.Origin.Y/ray.Direction.Y)
-    if A.clear(spot.X,spot.Z,A.radius) then
-        cmd:FireServer("go",spot.X,spot.Z)
-        Look.waypoint(spot.X,spot.Z)
-    end
+    local x,z=A.destination(spot.X,spot.Z,mine.x,mine.z)
+    cmd:FireServer("go",x,z)
+    Look.waypoint(x,z)
 end
 local key=Enum.KeyCode
 local skills={[key.Q]=1,[key.E]=2,[key.R]=3,[key.F]=4,[key.One]=1,[key.Two]=2,[key.Three]=3,[key.Four]=4}
-local function updateStick(input)
-    local origin=ui.stick.AbsolutePosition+ui.stick.AbsoluteSize/2
-    local offset=Vector2.new(input.Position.X,input.Position.Y)-origin
-    stick=offset/math.max(40,offset.Magnitude)
-    ui.knob.Position=UDim2.new(0.5,stick.X*31,0.5,stick.Y*31)
-end
 UIS.InputBegan:Connect(function(input,used)
-    if not mine or ui:menu() then return end
-    if input.UserInputType==Enum.UserInputType.Touch and not dragging then
-        local center=ui.stick.AbsolutePosition+ui.stick.AbsoluteSize/2
-        if (Vector2.new(input.Position.X,input.Position.Y)-center).Magnitude<66 then
-            dragging=input;updateStick(input);return
-        end
-    end
-    if used then return end
+    if not ui.live then return end
+    if input.KeyCode==key.Escape then ui.armed=nil;return end
+    if used or UIS:GetFocusedTextBox() then return end
     local k=input.KeyCode
-    if skills[k] then cmd:FireServer("skill",skills[k])
-    elseif k==key.T then cmd:FireServer("focus","nearest")
-    elseif k==key.X then cmd:FireServer("focus",false)
-    elseif input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.MouseButton2 then
-        pointAt(UIS:GetMouseLocation())
-    end
+    if skills[k] then ui:choose(skills[k])
+    elseif k==key.X then ui:stop()
+    elseif input.UserInputType==Enum.UserInputType.MouseButton1 then pointAt(UIS:GetMouseLocation(),0)
+    elseif input.UserInputType==Enum.UserInputType.MouseButton2 then ui.armed=nil end
 end)
 UIS.TouchTap:Connect(function(points,used)
-    if used or not points[1] then return end
-    local center=ui.stick.AbsolutePosition+ui.stick.AbsoluteSize/2
-    if (points[1]-center).Magnitude>66 then pointAt(points[1]) end
+    if not used and points[1] then pointAt(points[1],12) end
 end)
-UIS.InputChanged:Connect(function(i) if i==dragging then updateStick(i) end end)
-UIS.InputEnded:Connect(function(i)
-    if i==dragging then dragging=nil;stick=Vector2.zero;ui.knob.Position=UDim2.fromScale(0.5,0.5) end
-end)
-local function down(k) return if UIS:IsKeyDown(k) then 1 else 0 end
-local function movement()
-    if UIS:GetFocusedTextBox() or ui:menu() then return Vector2.zero end
-    if stick.Magnitude>0.08 then return stick end
-    return Vector2.new(down(key.D)-down(key.A),down(key.S)-down(key.W))
+local custom=false
+local function pointer()
+    local pt=if ui.live and UIS.MouseEnabled then UIS:GetMouseLocation() else nil
+    local show=ui:pointer(pt,pt~=nil and pickAt(pt,0)~=nil)
+    if show~=custom then
+        custom=show
+        UIS.MouseIconEnabled=not custom
+    end
 end
 local camFocus=V(0,0,0)
 local nextHUD=0
@@ -171,13 +167,6 @@ Run:BindToRenderStep("HarborCamera",Enum.RenderPriority.Camera.Value+5,function(
     camera.FieldOfView=48
     camera.CFrame=CFrame.lookAt(camFocus+V(0,0.85,0.527)*distance,camFocus)
     camera.Focus=CFrame.new(camFocus)
-    if not mine then return end
-    local m=movement()
-    if ((m-previous).Magnitude>0.08 and (now-lastInput>0.06 or m.Magnitude==0)) or (m.Magnitude>0 and now>=moveAt) then
-        cmd:FireServer("move",m.X,m.Y)
-        lastInput=now
-        previous=m
-        moveAt=now+0.18
-    end
+    pointer()
 end)
 cmd:FireServer("hello")
