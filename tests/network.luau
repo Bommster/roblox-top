@@ -160,7 +160,7 @@ server()
 assert(table.find(inbox[a].profile.owned,3) and inbox[a].profile.last.won)
 events:Fire(a,"join","Tidekeeper",3)
 tick(1)
-assert(find(a).max==158 and find(a).class=="Tidekeeper")
+assert(find(a).max==168 and find(a).class=="Tidekeeper")
 print("PASS simulated storage: live portal blocked, retry, read failure, extraction, reconnect, equip")
 -- Complete an actual 5-life match solely through the two players' remotes.
 server()

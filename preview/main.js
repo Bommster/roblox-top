@@ -116,6 +116,7 @@ function save(){
 function refresh(){
   const c=db[classes[selected]],item=db.items[charm-1]
   $('statsLine').textContent=(c.hp+item.hp)+' vida · '+(c.speed+item.speed)+' vel.'
+    +(c.recovery?' · +'+c.recovery+' vida por baja':'')
   if(profile.last){
     const {won,items,kills,lost,eliminated}=profile.last
     const lead=document.createElement('b')

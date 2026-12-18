@@ -254,6 +254,9 @@ function Sim:hit(p,q,dmg)
     self:emit("hit",p,q,dmg)
     if q.hp==0 then
         p.kills+=1
+        -- Award on a lethal hit only, without reviving a dead damage source.
+        local recovery=A[p.class].recovery
+        if recovery and p.hp>0 then p.hp=math.min(p.max,p.hp+recovery) end
         q.deaths+=1
         q.dead=self.time+3
         q.second,q.wind=nil,nil
@@ -381,7 +384,7 @@ function Sim:release(p)
                     v.x+=dx;v.z+=dz
                 end
                 interrupt(v,t)
-                self:hit(p,v,15)
+                self:hit(p,v,skill.impact)
             end
         end
     elseif p.class=="Tidekeeper" then

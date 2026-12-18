@@ -1,18 +1,19 @@
 // Deterministic render test. Advance the animation clock, never game state.
-// Set CAPTURE=1 to export a 30 fps clip of ground targeting and a reveal.
+// CAPTURE=1 exports the blind reveal. KITE=1 CAPTURE=1 exports the full first kill.
 const { chromium }=require('playwright')
 const assert=require('node:assert/strict')
 const {pathToFileURL}=require('node:url')
 const path=require('node:path')
 const fs=require('node:fs')
 const capture=process.env.CAPTURE==='1'
-const out=path.resolve('build/frames04')
+const kite=process.env.KITE==='1'
+const out=path.resolve(kite?'build/kite07':'build/frames04')
 fs.mkdirSync(out,{recursive:true})
 let frame=0
 async function run(){
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
  try{
-  for(const mode of ['blade','gun','fire']){
+  for(const mode of kite?['kite']:['blade','gun','fire','kite']){
    const gun=mode!=='blade'
    const page=await browser.newPage({offline:true,viewport:{width:1080,height:660}})
    const errors=[]
@@ -88,6 +89,36 @@ async function run(){
    for(let j=0;j<33;j++)await step(.16)
    await floor(1000,325)
    for(let j=0;j<12;j++)await step(.155)
+   if(mode==='kite'){
+     // Ordinary clicks only. Weave shots while backing up, throw at the last
+     // approach, then turn down the dock instead of getting pinned by the sea.
+     const keys={0:'q',35:'w',133:'r',265:'q'}
+     const attack=[6,23,41,59,87,115,160,188,216,244,268,287,315]
+     const move={27:[258,349],63:[180,335],91:[70,332],119:[90,498],164:[571,514],192:[575,505],220:[810,488],248:[925,373],291:[940,330]}
+     let hits=0,retreats=0,revealed=false
+     for(let j=0;j<340;j++){
+       if(j===132)await page.mouse.move(626,258)
+       if(j===141)await floor(626,258)
+       if(move[j])await floor(...move[j])
+       const visible=await page.locator('#tag0').isVisible()
+       if(visible&&attack.includes(j))await target(true)
+       if(visible&&attack.some(i=>j>=i-4&&j<i))await target(false)
+       const data=await step(1/30,keys[j])
+       if(attack.includes(j)&&data[0].includes('¡Golpe!'))hits++
+       if(move[j]&&data[0].includes('sin ataque'))retreats++
+       if(j===141)assert.equal(data[3],'Sigilo')
+       if(data[1]==='¡Sigilo revelado!')revealed=true
+       if([0,115,155,244,315].includes(j))console.log('kite',j,...data)
+       if(kite&&capture)await page.screenshot({path:path.join(out,String(frame++).padStart(4,'0')+'.jpg'),type:'jpeg',quality:92})
+     }
+     assert.equal(await page.innerText('#lives'),'5/5 vidas')
+     assert.equal(await page.innerText('#rivalLives'),'4/5 vidas')
+     assert(revealed&&hits>=8&&retreats>=7,'expected a blind reveal and repeated hit-and-run cycles')
+     assert.deepEqual(errors,[])
+     console.log('PASS kite and kill Rook',hits,'basic hit prompts,',retreats,'retreats')
+     await page.close()
+     continue
+   }
    const seen=new Set()
    const label=gun?'gun':'blade'
    const keys=gun?{0:'q',35:'w',69:'3',108:'4'}:{2:'r',12:'1',49:'2',78:'e'}

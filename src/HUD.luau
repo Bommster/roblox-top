@@ -207,6 +207,7 @@ function HUD.new(player,cmd,touch)
     local function refresh()
         local c=A[chosen]
         stat.Text=chosen.."   /   "..c.weapon.."     ·     "..(c.hp+A.items[token].hp).." vida    ·    "..(c.speed+A.items[token].speed).." velocidad"
+            ..(if c.recovery then "    ·    +"..c.recovery.." vida por baja" else "")
         for i,b in choices do selectStyle(b,chosen==A.classes[i]) end
         for i,b in gear do
             local ok=table.find(owned,i)

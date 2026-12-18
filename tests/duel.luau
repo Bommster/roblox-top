@@ -187,6 +187,26 @@ check("No auto-aggro, no implicit nearest target or basic attack from a skill",f
     run(s,1.5)
     assert(b.hp==b.max-28 and not a.locked)
 end)
+check("Recovery triggers once per kill, never above max or on a nonlethal hit",function()
+    for _,class in A.classes do
+        local s,a,b=duel()
+        a.class=class
+        s:spawn(a)
+        local recovery=A[class].recovery or 0
+        assert(recovery>=0 and recovery<a.max/3)
+        a.hp=50
+        s:hit(a,b,b.max-1)
+        assert(a.hp==50)
+        s:hit(a,b,1)
+        assert(a.hp==50+recovery and a.kills==1)
+        s:hit(a,b,1)
+        assert(a.hp==50+recovery and a.kills==1)
+        run(s,5.3)
+        a.hp=a.max-1
+        s:hit(a,b,b.max)
+        assert(a.hp==math.min(a.max,a.max-1+recovery) and a.kills==2)
+    end
+end)
 check("Kiting cancels repeated attacks, never resets the cooldown",function()
     local s,a,b=duel()
     for n=1,3 do
@@ -373,7 +393,7 @@ check("Stormcaller gains a frozen combo and pushes without crossing walls",funct
     assert(b.hp==b.max-53)
     a.x,a.z,b.x,b.z=0,7,4,7
     s:command(1,"skill",4);run(s,.6)
-    assert(b.hp==b.max-68 and b.x>4 and b.x<10 and A.clear(b.x,b.z,A.radius))
+    assert(b.hp==b.max-63 and b.x>4 and b.x<10 and A.clear(b.x,b.z,A.radius))
 end)
 check("Death drops carried loot, never equipped gear. Another player can recover it",function()
     local s,a,b=duel()

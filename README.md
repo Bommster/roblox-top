@@ -1,6 +1,6 @@
-# Roblox TOP · Prototipo 0.6
+# Roblox TOP · Prototipo 0.7
 
-**[Jugar en el navegador](Practica.html)** · **[Abrir el proyecto en Studio](Roblox%20TOP.rbxl)** · [Ver una extracción y un duelo en 12 segundos](docs/Muelle-0.6.mp4)
+**[Jugar en el navegador](Practica.html)** · **[Abrir el proyecto en Studio](Roblox%20TOP.rbxl)** · [Ver el kiteo contra Rook](docs/Kiteo-0.7.mp4) · [Resultados por clase](docs/Balance-0.7.md)
 
 ![Muelle con el último botín, la clase elegida y el accesorio equipado](docs/practica.png)
 
@@ -18,7 +18,7 @@ El portal aparece cuando resta un minuto de los cinco. Si queda un solo sobreviv
 ## Duelo local y controles
 
 - **Práctica contra Rook** te enfrenta a la IA. **1v1 en dos ventanas** abre un segundo jugador en el mismo navegador y equipo. Elegí clase en cada ventana y pulsá **Listo para el duelo** en la segunda. Mantené ambas ventanas visibles. Comparten teclado y mouse, y tienen inventarios separados.
-- **Clic en el rival** para acercarte y repetir básicos. **Clic en el piso** para cortar la persecución y correr. Para kitear, hacé clic en el rival, esperá el disparo y hacé clic en el piso. Repetí al recargarse el básico. [Ejemplo de kiteo](docs/Controles-0.3.mp4).
+- **Clic en el rival** para acercarte y repetir básicos. **Clic en el piso** para cortar la persecución y correr. Para kitear, hacé clic en el rival, esperá el disparo y hacé clic en el piso. Repetí al recargarse el básico. [Ejemplo de kiteo con Gunslinger](docs/Kiteo-0.7.mp4).
 - **Q, W, E, R** o **1–4** para preparar una habilidad. El cursor cambia de flecha a espada para los básicos y a una X al apuntar. En ataques dirigidos confirmá con clic sobre el rival. Esos clics admiten 14 píxeles extra por lado. El alcance de los ataques se conserva. Las habilidades personales empiezan con la tecla. Usá clic derecho o repetí la tecla para cancelar la mira. **X** detiene la acción y cancela el casteo. En una pantalla táctil usá los botones.
 - **Durante el casteo** podés recibir daño. La barra y el anillo anticipan el impacto. El movimiento queda en espera hasta terminar. Un aturdimiento, un silencio o un empujón de Cyclone interrumpen la habilidad. Si el objetivo se oculta, se aleja demasiado o usa cobertura, el ataque puede fallar. La recarga empieza al completar la habilidad.
 
@@ -26,13 +26,19 @@ El portal aparece cuando resta un minuto de los cinco. Si queda un solo sobreviv
 | --- | --- | --- | --- | --- |
 | Corsair | Mist Veil · 0,33 s | Cross Rush · 0,40 s | Gale Cut · 0,53 s | Flurry · 0,30 s |
 | Gunslinger | Chain Shot · 0,37 s | Powder Seal · 0,43 s | Deadeye · 0,77 s | Fire Flask · 0,47 s |
-| Stormcaller | Frost Wake · 0,40 s | Static Bind · 0,50 s | Skyfall · 0,80 s | Cyclone · 0,47 s |
+| Stormcaller | Frost Wake · 0,40 s | Static Bind · 0,47 s | Skyfall · 0,80 s | Cyclone · 0,47 s |
 | Tidekeeper | Mending Tide · 0,60 s | Reef Ward · 0,37 s | Sun Lance · 0,53 s | Fair Wind · 0,33 s |
 
-- **Corsair** combina la furia de R con E. Q oculta al terminar el casteo. Un clic de ataque rompe el sigilo. W aturde con dos tajos durante 0,6 s.
-- **Gunslinger** frena con Q, interrumpe con W y dispara a distancia con E. Apuntá **R al piso** cerca de donde viste desaparecer a Rook. El fuego revela en un radio de 6 studs durante 3 s. El centro admite hasta 26 studs. La botella supera la cobertura y las llamas quedan bloqueadas por obstáculos.
+- **Corsair** combina la furia de R con E, que llega a 32 studs. Q oculta al terminar el casteo. Un clic de ataque rompe el sigilo. W aturde con dos tajos durante 0,6 s.
+- **Gunslinger** frena con Q, interrumpe con W y dispara a distancia con E. Para kitear, aprovechá los 0,82 s entre disparos para moverte. Si Corsair se acerca, guardá E hasta tener espacio para el casteo. Apuntá **R al piso** cerca de donde viste desaparecer a Rook. El fuego revela en un radio de 6 studs durante 3 s. El centro admite hasta 26 studs. La botella supera la cobertura y las llamas quedan bloqueadas por obstáculos.
 - **Stormcaller** combina Q y E para sumar 8 de daño contra un enemigo frenado. W aturde. R empuja a los rivales visibles cercanos.
 - **Tidekeeper** recupera 34 de vida con Q y absorbe hasta 25 de daño con W. **Shift + Q o Shift + W y clic** permite ayudar a otro jugador. En este duelo sin equipos eso también puede beneficiar a tu rival. E frena, R limpia el freno y acelera.
+
+## Balance de las cuatro clases
+
+En el muelle podés ver cuánta vida recupera tu clase al conseguir una baja. El límite es la vida máxima del personaje con el accesorio equipado. La recuperación no devuelve vidas gastadas.
+
+[Pruebas de la versión 0.7](docs/Balance-0.7.md) incluye los seis cruces a una y cinco vidas, el efecto de retroceder entre disparos y los comandos para repetir las simulaciones. [Ver una extracción y un duelo en la versión anterior](docs/Muelle-0.6.mp4).
 
 ## Guardado y pruebas
 

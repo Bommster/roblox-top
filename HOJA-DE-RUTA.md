@@ -59,6 +59,12 @@ Se generaron el lugar editable de Roblox y la práctica local. Pasaron las prueb
 - Corsair conserva vida, sigilo, velocidad base y alcance. Su básico pasó de 14 a 13 de daño y de 0,48 a 0,53 s de intervalo. Flurry dura 3,5 s y otorga un 15 % de velocidad de movimiento. Cross Rush aturde 0,6 s. La bonificación de Gale Cut con Flurry bajó de 9 a 6.
 - Con el mismo combo de Flurry, Cross Rush, Gale Cut y básicos desde 4 studs contra un blanco quieto, el daño en 4 s bajó de 183 a 152. El tiempo para hacer 160 de daño pasó de 3,57 a 4,50 s. Es una referencia para medir la apertura y queda pendiente comparar tasas de victoria entre personas.
 
+## Versión 0.7 · Balance de duelos y de partidas de cinco vidas
+
+- Se compararon los seis cruces con ambos lados del mapa, los seis accesorios y tres estilos de juego. Se midieron por separado la primera baja y la eliminación tras cinco muertes.
+- Se ajustaron los intervalos entre ataques, el alcance, la movilidad y la recuperación de vida por baja. Los controles y la IA de Rook se mantienen.
+- La práctica de Chrome comprueba que Gunslinger puede disparar, cortar el ataque, correr, revelar con R y vencer a Rook sin perder una vida. [Ver el video](docs/Kiteo-0.7.mp4) · [Consultar los resultados](docs/Balance-0.7.md).
+
 ## Próxima prueba
 
 Probar con dos personas en Studio, alternando clases. Verificar tiempos con latencia, lectura de casteos, ventanas de interrupción y extracción bajo presión. Revisar la interfaz en un teléfono real y el guardado en una experiencia de prueba aislada. El comercio y las ventas quedan fuera de esta versión.

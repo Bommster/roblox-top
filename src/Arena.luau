@@ -46,12 +46,12 @@ local A = {
         {name="Dusk Compass",bonus="+22 vida · +1,5 vel.",hp=22,speed=1.5,tier="Épico",hue="DA98FF"},
     },
     Corsair={
-        weapon="Twin Sabers",hp=165,speed=18.5,range=6.2,delay=0.53,hit=13,
+        weapon="Twin Sabers",recovery=50,hp=165,speed=18.5,range=6.2,delay=0.60,hit=13,
         skills={
             {name="Mist Veil",wind=0.33,label="Sigilo",time=13,detail="Invisible 2,4 s. Clic en el rival rompe el sigilo."},
             {name="Cross Rush",wind=0.4,label="Aturdir",time=8,range=7,damage=10,stun=0.6,detail="Dos tajos que aturden durante 0,6 s."},
-            {name="Gale Cut",wind=0.53,label="Corte",time=5,range=24,damage=28,bonus=6,detail="Corte de 28 de daño. Con Flurry suma 6."},
-            {name="Flurry",wind=0.3,label="Furia",time=12,duration=3.5,cadence=0.68,haste=1.15,detail="Acelera básicos y movimiento durante 3,5 s."},
+            {name="Gale Cut",wind=0.53,label="Corte",time=5,range=32,damage=28,bonus=6,detail="28 de daño a 32 de alcance. Con Flurry suma 6."},
+            {name="Flurry",wind=0.3,label="Furia",time=12,duration=3.5,cadence=0.84,haste=1.15,detail="Acelera básicos y movimiento durante 3,5 s."},
         }
     },
     Gunslinger={
@@ -59,27 +59,27 @@ local A = {
         skills={
             {name="Chain Shot",wind=0.37,label="Frenar",time=8,range=31,damage=10,detail="Reduce el movimiento un 48 % por 2 s."},
             {name="Powder Seal",wind=0.43,label="Silencio",time=11,range=26,damage=9,detail="Silencia y debilita los básicos durante 1,6 s."},
-            {name="Deadeye",wind=0.77,label="Precisión",time=6,range=36,damage=29,detail="Disparo potente de largo alcance."},
+            {name="Deadeye",wind=0.77,label="Precisión",time=6.5,range=36,damage=29,detail="Disparo potente de largo alcance."},
             {name="Fire Flask",wind=0.47,label="Fuego",ground=true,time=12,range=26,radius=6,duration=3,
                 damage=8,burn=6,interval=0.5,detail="Al piso. Revela en radio 6 durante 3 s. Alcance 26."},
         }
     },
     Stormcaller={
-        weapon="Storm Trident",hp=128,speed=16,range=26,delay=0.88,hit=13,
+        weapon="Storm Trident",recovery=6,hp=132,speed=16,range=24.7,delay=0.75,hit=16,
         skills={
             {name="Frost Wake",wind=0.40,label="Escarcha",time=7,range=29,damage=13,detail="Frena al rival durante 2,4 s."},
-            {name="Static Bind",wind=0.50,label="Descarga",time=10,range=24,damage=11,detail="Aturde al rival durante 0,75 s."},
-            {name="Skyfall",wind=0.80,label="Rayo",time=7,range=32,damage=32,detail="Rayo de 32 de daño. Suma 8 si el rival está lento."},
-            {name="Cyclone",wind=0.47,label="Ciclón",time=12,detail="Empuja y daña a rivales en un radio de 12."},
+            {name="Static Bind",wind=0.47,label="Descarga",time=10,range=28,damage=11,detail="Aturde al rival durante 0,75 s."},
+            {name="Skyfall",wind=0.80,label="Rayo",time=4.1,range=32,damage=32,detail="Rayo de 32 de daño. Suma 8 si el rival está lento."},
+            {name="Cyclone",impact=10,wind=0.47,label="Ciclón",time=12,detail="Empuja e inflige 10 de daño en un radio de 12."},
         }
     },
     Tidekeeper={
-        weapon="Sun Staff",hp=146,speed=16.5,range=25,delay=0.74,hit=13,
+        weapon="Sun Staff",recovery=7,hp=156,speed=18.5,range=24,delay=0.80,hit=13,
         skills={
             {name="Mending Tide",wind=0.6,label="Sanar",time=10,aid=26,detail="Cura 34 de vida. Shift + Q y clic para curar a otro."},
             {name="Reef Ward",wind=0.37,label="Escudo",time=12,aid=26,detail="Absorbe 25 de daño por 4 s. Shift + W y clic para darlo."},
-            {name="Sun Lance",wind=0.53,label="Lanza",time=5,range=30,damage=24,detail="Lanza de luz que causa 24 de daño y frena 1,6 s."},
-            {name="Fair Wind",wind=0.33,label="Viento",time=11,duration=3,cadence=0.58,haste=1.22,detail="Limpia el freno y acelera movimiento y básicos 3 s."},
+            {name="Sun Lance",wind=0.53,label="Lanza",time=6,range=27.5,damage=24,detail="Lanza de luz que causa 24 de daño y frena 1,6 s."},
+            {name="Fair Wind",wind=0.33,label="Viento",time=11,duration=3.5,cadence=0.80,haste=1.40,detail="Quita el freno y acelera movimiento y básicos 3,5 s."},
         }
     }
 }
