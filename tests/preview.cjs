@@ -23,7 +23,7 @@ async function verify(){
       const max=gun?135:190
       assert.equal(await page.innerText('#hp'),max+' / '+max)
       await page.keyboard.press('t')
-      await page.waitForFunction(()=>document.querySelector('#hint').innerText.includes('Fuera de alcance'))
+      await page.waitForFunction(()=>document.querySelector('#hint').innerText.includes('En persecución'))
       if(!gun)await snap('after')
       await page.keyboard.down('d')
       await page.waitForFunction(()=>parseInt(document.querySelector('#hint').innerText.match(/\d+/)?.[0],10)<22)

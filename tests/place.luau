@@ -17,7 +17,7 @@ local function check(object,path)
     local original=fs.readFile("src/"..path..".luau"):gsub("\r\n","\n")
     assert(object.Source:gsub("\r\n","\n")==original,path.." differs in rbxl")
 end
-check(shared.Arena,"Arena");check(client.Play,"Play.client");check(client.Look,"Look")
+check(client.Motion,"Motion");check(shared.Arena,"Arena");check(client.Play,"Play.client");check(client.Look,"Look")
 check(client.HUD,"HUD");check(server.Simulation,"Simulation");check(server.Game,"Game.server")
 local data={stage={},rigs={},cover=A.cover}
 local function shape(p)
@@ -42,7 +42,11 @@ end
 for _,s in A.spawns do assert(A.clear(s[1],s[2],A.radius)) end
 local env={game=place,workspace=world,Vector3=r.Vector3,Vector2=r.Vector2,Color3=r.Color3,UDim=r.UDim,UDim2=r.UDim2,
     CFrame=r.CFrame,Instance=r.Instance,Enum=r.Enum,require=function(mod) assert(mod==shared.Arena);return A end}
+local Motion=lua.load(client.Motion.Source)()
+env.script={Parent={WaitForChild=function(_,k) assert(k=="Motion");return Motion end}}
+env.require=function(v) assert(v==Motion);return v end
 local look=lua.load(client.Look.Source,{environment=env})()
+env.require=function(mod) assert(mod==shared.Arena);return A end
 local fighters={}
 for i,class in A.classes do
     local a={id=i,name=class,class=class,x=0,z=0,fx=0,fz=-1,hp=120,max=165,stun=0,mute=0,hide=0,rage=0,safe=0,slow=0,kills=0,deaths=0}
@@ -61,6 +65,37 @@ for i,class in A.classes do
     table.insert(fighters,a)
 end
 print("PASS rbxl: camera, remotes, scripts, cover,",#data.stage,"anchored parts and both pirate rigs")
+-- Run the production pose and segment renderers, including vertical and
+-- horizontal strokes, without creating marketplace dependencies.
+local rigs={look.new(fighters[1],true),look.new(fighters[2],false)}
+local t=1
+for id,fighter in fighters do
+    for index=0,4 do
+        local k=if index==0 then "swing" else "skill"
+        local event={actor=id,other=3-id,kind=k,n=index,x=0,z=0,u=if id==1 then 5 else 14,v=1}
+        look.action(event,rigs,t)
+        local zones={}
+        if id==2 and index==4 then zones={{x=14,z=1}} end
+        local found=0
+        for j=1,15 do
+            look.step(rigs[id],fighter,false,t+j/60,1/60)
+            look.render(t+j/60,fighters,zones)
+            for _,part in rigs[id].model.Parent:GetChildren() do
+                if part:IsA("Part") and part.Transparency<1 then
+                    for _,n in {part.CFrame:GetComponents()} do assert(n==n and math.abs(n)<1000) end
+                    found+=1
+                end
+            end
+        end
+        assert(found>0, fighter.class.." missing motion for "..index)
+        t+=1
+        look.render(t,fighters,{})
+        for _,part in rigs[id].model.Parent:GetChildren() do
+            if part:IsA("Part") then assert(part.Transparency==1) end
+        end
+    end
+end
+print("PASS both basic attack poses, eight skills, finite segment transforms and effect cleanup")
 fs.writeFile("build/geometry.json",json.encode("json",data))
 -- Lune has no running input events or computed UI layout. Stub only these.
 local signal={Connect=function()end}

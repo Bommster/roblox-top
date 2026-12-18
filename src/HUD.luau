@@ -102,6 +102,8 @@ function HUD.new(player,cmd,touch)
     end
     local strip=panel(hud,0,0,501,83,navy,14)
     local stripScale=scale(strip)
+    local meter=panel(strip,171,-6,160,4,"254463",2)
+    local fill=panel(meter,0,0,160,4,green,2)
     local slots={}
     for i=1,4 do
         local b=button(strip,8+(i-1)*97,8,90,67,"",function()cmd:FireServer("skill",i) end)
@@ -197,7 +199,7 @@ function HUD.new(player,cmd,touch)
     self.open=false
     local msg,msgEnd="",0
     function self:notify(s)
-        msg=s;msgEnd=os.clock()+1.5
+        msg=s;msgEnd=os.clock()+0.82
     end
     function self:menu() return shade.Visible end
     function self:update(packet,me,enemy,now)
@@ -219,6 +221,9 @@ function HUD.new(player,cmd,touch)
             f.sub.Text=if a then a.class.."   ·   "..a.kills.." bajas" else "Seleccioná un rival"
         end
         health(1,me);health(2,enemy)
+        local period=A[me.class].delay*(if me.rage>now then 0.58 else 1)
+        meter.Visible=enemy~=nil and phase=="fight" and me.hp>0
+        fill.Size=UDim2.fromScale(math.clamp(1-((packet.attack or 0)-now)/period,0,1),1)
         updateChart(packet,me)
         local sec=math.max(0,math.ceil(packet.finish-now))
         clock.Text=string.format("%02d:%02d",math.floor(sec/60),sec%60)
@@ -226,10 +231,10 @@ function HUD.new(player,cmd,touch)
         for i,sk in A[me.class].skills do
             local ui=slots[i]
             local left=math.max(0,(packet.cd[i] or 0)-now)
-            ui.hot.Text=if left>0 then string.format("%.1f",left) elseif touch then tostring(i) else keys[i]
+            ui.hot.Text=if packet.buffer==i then "2°" elseif packet.pending==i then "…" elseif left>0 then string.format("%.1f",left) elseif touch then tostring(i) else keys[i]
             ui.hot.TextColor3=col(if left>0 or me.stun>now or me.mute>now then soft else green)
             ui.name.Text=sk.label
-            ui.b.BackgroundColor3=col(if left>0 then "122331" else card)
+            ui.b.BackgroundColor3=col(if packet.pending==i or packet.buffer==i then "81551B" elseif left>0 then "122331" else card)
         end
         banner.Visible=phase~="fight" or me.hp<=0
         switch.Visible=phase=="results"
@@ -244,14 +249,15 @@ function HUD.new(player,cmd,touch)
             headline.Text="Volvés en "..math.max(0,math.ceil(me.dead-now)).." s"
             note.Text="Conservás tu equipo."
         end
+        me.pending=packet.pending;me.buffer=packet.buffer;me.follow=packet.follow
+        local state=A.status(me,enemy,now)
         if os.clock()<msgEnd then help.Text=msg
+        elseif me.stun>now or me.mute>now or me.hide>now or me.pending then help.Text=state
         elseif not enemy then
-            help.Text=if touch then "Tocá a tu rival o pulsá OBJETIVO" else "WASD o clic para moverte   /   Clic en el rival o T para apuntar"
+            help.Text=if touch then "Tocá a tu rival o pulsá OBJETIVO" else "T o clic en el rival para atacar y seguirlo   /   WASD para moverte"
         else
             local d=A.dist(me.x-enemy.x,me.z-enemy.z)
-            local status=if not A.sight(me.x,me.z,enemy.x,enemy.z) then "Cobertura"
-                elseif d>A[me.class].range then "Acercate" elseif me.hide>now then "Sigilo" else "Ataque automático"
-            help.Text=status.."   ·   "..math.floor(d).." studs"..(if touch then "" else "    /    X suelta el objetivo")
+            help.Text=state.."   ·   "..math.floor(d).." studs"..(if touch then "" else "    /    X suelta el objetivo")
         end
     end
     return self

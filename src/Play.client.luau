@@ -56,10 +56,13 @@ net.OnClientEvent:Connect(function(packet,msg)
         active[a.id]=true
     end
     for id,v in visual do
-        if not active[id] then v.model:Destroy();visual[id]=nil end
+        if not active[id] then Look.forget(id);v.model:Destroy();visual[id]=nil end
     end
     for _,event in packet.fx do
         Look.action(event,visual,packet.t)
+        if event.kind=="skill" and event.actor==packet.id and mine then
+            ui:notify(A[mine.class].skills[event.n].name)
+        end
         if event.kind=="kill" then
             local names={}
             for _,a in packet.ranking do names[a.id]=a.name end
@@ -137,6 +140,7 @@ local function movement()
 end
 local camFocus=V(0,0,0)
 local nextHUD=0
+local zoom=78
 Run:BindToRenderStep("HarborCamera",Enum.RenderPriority.Camera.Value+5,function(dt)
     camera=workspace.CurrentCamera
     if not camera then return end
@@ -144,6 +148,7 @@ Run:BindToRenderStep("HarborCamera",Enum.RenderPriority.Camera.Value+5,function(
     local t=if snapshot then snapshot.t+math.min(0.18,now-received) else 0
     if snapshot then
         for _,a in snapshot.actors do Look.step(visual[a.id],a,snapshot.target==a.id,t,dt) end
+        Look.render(t,snapshot.actors,snapshot.zones)
         if now>nextHUD then
             nextHUD=now+0.1
             ui:update(snapshot,mine,target,t)
@@ -158,7 +163,10 @@ Run:BindToRenderStep("HarborCamera",Enum.RenderPriority.Camera.Value+5,function(
     end
     local desired=V(math.clamp(f.X,-55,55),1,math.clamp(f.Z,-40,40))
     camFocus=camFocus:Lerp(desired,1-math.exp(-10*dt))
-    local distance=(if mine then 72 else 101)*math.clamp(1/aspect,1,1.68)
+    local desiredZoom=if mine then 59 else 101
+    if mine and target then desiredZoom=math.clamp(43+(visual[target.id].pos-visual[mine.id].pos).Magnitude*0.69,48,64) end
+    zoom+=(desiredZoom-zoom)*(1-math.exp(-5*dt))
+    local distance=zoom*math.clamp(1/aspect,1,1.68)
     camera.CameraType=Enum.CameraType.Scriptable
     camera.FieldOfView=48
     camera.CFrame=CFrame.lookAt(camFocus+V(0,0.85,0.527)*distance,camFocus)

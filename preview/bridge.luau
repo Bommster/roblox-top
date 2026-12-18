@@ -1,6 +1,10 @@
 -- Local solo test driver. The production simulation and Arena load before this function.
 local function buildPractice(A,Sim)
     local s=Sim.new()
+    local visuals=Motion.new()
+    local function pose(id,t)
+        return table.concat({visuals:pose(id,t)},",")
+    end
     local function pack(p)
         local a=if p then p else {x=-25,z=0,fx=1,fz=0,hp=0,max=1,kills=0,dead=0,
             moving=false,stun=0,mute=0,rage=0,hide=0,safe=0,slow=0,cd={0,0,0,0}}
@@ -9,33 +13,47 @@ local function buildPractice(A,Sim)
     end
     local left=0
     return function(dt,action,x,z,motion,dx,dz)
+        local message=""
         if action=="Corsair" or action=="Gunslinger" then
             s=Sim.new()
+            visuals=Motion.new()
             s:join(1,"Vos",action,x)
             left=0
         elseif action=="lock" then s:command(1,"focus","nearest")
         elseif action=="release" then s:command(1,"focus",false)
         elseif action=="go" then s:command(1,"go",x,z)
-        elseif action=="skill" then s:command(1,"skill",x) end
+        elseif action=="skill" then
+            local ok,reason=s:command(1,"skill",x)
+            if ok==false then message=reason end
+        end
         if motion then s:command(1,"move",dx,dz) end
         left+=dt
         while left>=A.tick do s:step(A.tick);left-=A.tick end
         local events,zones={},{}
         for _,e in s.events do
-            table.insert(events,table.concat({e.kind,e.actor,e.other,e.n,e.x,e.z,e.u,e.v},","))
+            local caster=s.people[e.actor]
+            local lag=0
+            if caster then
+                lag=visuals:push(e,caster.class,s.time)
+                if e.kind=="skill" and e.actor==1 then message=A[caster.class].skills[e.n].name end
+            end
+            table.insert(events,table.concat({e.kind,e.actor,e.other,e.n,e.x,e.z,e.u,e.v,lag},","))
         end
         table.clear(s.events)
         for _,a in s.zones do table.insert(zones,table.concat({a.x,a.z,a.expiry},",")) end
         local p=s.people[1]
         local q=s.people[0]
-        local status="Elegí un objetivo"
-        if p and p.locked and q and q.hp>0 then
-            if not A.sight(p.x,p.z,q.x,q.z) then status="Cobertura"
-            elseif A.dist(q.x-p.x,q.z-p.z)>A[p.class].range then status="Fuera de alcance"
-            elseif p.hide>s.time then status="Sigilo"
-            else status="Ataque automático" end
-        end
-        return s.phase,s.time,s.untilTime,pack(p),pack(q),table.concat(events,"|"),table.concat(zones,"|"),status,s.result
+        local target=if p.locked then q else nil
+        local status=A.status(p,target,s.time)
+        local strokes={}
+        local time=s.time+left
+        visuals:draw(time,s.people,s.zones,function(x,y,z,u,v,w,width,color,alpha)
+            if width>0.025 and alpha>0.035 then
+                table.insert(strokes,string.format("%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%s,%.2f",x,y,z,u,v,w,width,color,alpha))
+            end
+        end)
+        return s.phase,time,s.untilTime,pack(p),pack(q),table.concat(events,"|"),table.concat(zones,"|"),status,s.result,
+            pose(1,time),pose(0,time),table.concat(strokes,"|"),message,p.pending or 0,p.locked,p.attack,p.buffer or 0
     end
 end
 return buildPractice(A,Sim)

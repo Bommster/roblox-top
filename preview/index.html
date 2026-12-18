@@ -26,6 +26,13 @@ h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-h
 #chart{position:absolute;right:14px;top:14px;width:152px;height:112px;border-radius:13px;border:8px solid #102132;background:#2c4956;pointer-events:auto}
 @media(max-width:975px){#chart{width:107px;height:81px;top:105px;right:7px;border-width:5px}}
 @media(max-width:650px),(max-height:520px){#chart{width:86px;height:65px;top:78px;right:7px;border-width:4px}}
+#notice{position:absolute;bottom:clamp(143px,23%,245px);left:50%;transform:translateX(-50%);font-size:17px;letter-spacing:.015em;font-weight:800;border-bottom:2px solid #78ebd1;background:linear-gradient(90deg,transparent,#081827e6 16% 84%,transparent);padding:6px 46px;white-space:nowrap;color:#fff}
+.damage{font:900 23px 'Segoe UI',sans-serif;letter-spacing:-.05em;text-shadow:-1px 2px 0 #401c08,1px 1px 0 #402315,-1px -1px 0 #451610,0 0 5px #361c17}
+#skills .pending{background:#875327;box-shadow:inset 0 0 0 2px #ffcc75}
+#skills .used{box-shadow:inset 0 0 0 2px #78ebd1;background:#215955}
+#cadence{position:absolute;bottom:96px;height:4px;width:144px;left:50%;transform:translateX(-50%);background:#152f3c;border-radius:5px;overflow:hidden}
+#cadence div{height:100%;background:#75ffdd}
+@media(max-width:650px),(max-height:520px){#cadence{bottom:67px}#notice{bottom:104px;font-size:14px}}
 </style>
 <body>
 <div id="labels"><div class="tag" id="tag1"></div><div class="tag" id="tag0"></div></div>
@@ -39,13 +46,13 @@ h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-h
 <div class="eyebrow">ACCESORIO INICIAL</div>
 <div class="row" id="items"><button class="on">Iron Charm<small>+25 de vida</small></button><button>Wind Charm<small>+2 de velocidad</small></button></div>
 <button id="start" disabled>Preparando el puerto…</button>
-<p id="controls">WASD o clic para moverte · T o clic en el rival para apuntar<br>Q E R F para habilidades · X para soltar el objetivo</p>
+<p id="controls">WASD o clic para moverte · T o clic en el rival para perseguir y atacar<br>Q E R F para habilidades · X para soltar el objetivo</p>
 </div>
 </section>
 <section id="hud" hidden>
 <canvas id="chart" width="272" height="192" aria-label="Mapa del puerto"></canvas>
 <div id="stats"><div><b>Vos</b><span id="hp"></span><div class="meter"><div id="life"></div></div><small id="me"></small></div><div id="timer">05:00</div><div><b>Rook</b><span id="botHp"></span><div class="meter"><div id="botLife"></div></div><small id="bot"></small></div></div>
-<div id="banner"></div><div id="hint"></div>
+<div id="banner"></div><div id="notice" hidden></div><div id="cadence"><div></div></div><div id="hint"></div>
 <div id="skills"><button></button><button></button><button></button><button></button><button id="lock"><b>T</b>Objetivo</button></div>
 </section>
 <section id="finish" hidden><div class="sheet"><div class="eyebrow">FIN DE LA RONDA</div><h1 id="result"></h1><p id="score"></p><button id="replay">Volver a elegir clase</button></div></section>

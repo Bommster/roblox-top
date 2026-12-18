@@ -1,8 +1,10 @@
 import * as T from 'three'
+import {newTrails} from './trails.js'
 import {LuauState} from 'luau-web'
 import geo from '../build/geometry.json'
 const $=id=>document.getElementById(id)
 const scene=new T.Scene()
+const trails=newTrails(scene)
 const camera=new T.PerspectiveCamera(48,1,.2,600)
 const renderer=new T.WebGLRenderer({antialias:true,alpha:false})
 renderer.setPixelRatio(Math.min(1.6,devicePixelRatio))
@@ -52,30 +54,32 @@ function ring(color,r=2.7){
 }
 const rigs=[]
 function pirate(name,id){
-  const g=new T.Group(),moving=[]
+  const g=new T.Group(),body=new T.Group(),moving=[],parts=[]
+  g.add(body)
   for(const bit of geo.rigs[name]){
     const obj=new T.Mesh(unit[bit.shape],new T.MeshStandardMaterial({color:'#'+bit.color}))
     obj.castShadow=true
     obj.receiveShadow=true
     const base=basis(bit)
     if(bit.color==='53ffd8')obj.material.color.setHex(id?0x50ffdd:0xff6157)
+    parts.push(obj.material)
     if(bit.joint){
       const leg=bit.joint.startsWith('leg'),s=bit.joint.includes('-')?-1:1
       const pivot=new T.Group()
       pivot.position.set(s*(leg ? .47 : 1.27),leg?1.82:3.61,0)
       base.premultiply(new T.Matrix4().makeTranslation(-pivot.position.x,-pivot.position.y,0))
       pivot.add(obj)
-      g.add(pivot)
+      if(leg)g.add(pivot);else body.add(pivot)
       moving.push({pivot,s,leg})
-    }else g.add(obj)
+    }else body.add(obj)
     obj.applyMatrix4(base)
   }
   scene.add(g)
   const mark=ring(id?0x20ffce:0xff5839)
-  rigs[id]={g,moving,mark,name,attack:0}
+  rigs[id]={g,body,moving,mark,name,parts,init:false,pose:[]}
 }
 const skills=[
-  [['Mist Veil','Sigilo'],['Hilt Bash','Aturdir'],['Gale Cut','Corte'],['Flurry','Furia']],
+  [['Mist Veil','Sigilo'],['Cross Rush','Tajos'],['Gale Cut','Corte'],['Flurry','Furia']],
   [['Chain Shot','Frenar'],['Powder Seal','Silencio'],['Deadeye','Precisión'],['Fire Flask','Fuego']]
 ]
 const classes=['Corsair','Gunslinger'],keys=['Q','E','R','F']
@@ -101,7 +105,13 @@ function dispose(obj){
   scene.remove(obj)
   obj.traverse(o=>{if(o.material)o.material.dispose();if(o.geometry&&!Object.values(unit).includes(o.geometry))o.geometry.dispose()})
 }
+let noticeUntil=0,locked=false,queuedSkill=0,nextSkill=0,basicAt=0,noticeText='',zoom=61,damageLane=0
+const triggered=[-1,-1,-1,-1]
 function start(){
+  held.clear()
+  lastMove=false
+  noticeUntil=0;basicAt=0;locked=false
+  triggered.fill(-1)
   for(const v of rigs){dispose(v.g);dispose(v.mark)}
   pirate(classes[selected],1)
   pirate(classes[1-selected],0)
@@ -149,36 +159,58 @@ function place(el,v){
   el.style.left=p.x+'px';el.style.top=p.y+'px'
 }
 function fx(event){
-  const [kind,a,b,n,x,z,u,v]=event.split(',')
-  const from=vec(+x,3,+z),end=vec(+u,3,+v)
+  const [kind,a,b,n,x,z,u,v,lag]=event.split(',')
   if(kind==='hit'){
     const el=document.createElement('div')
-    el.className='damage';el.textContent='−'+n
+    el.className='damage'
+    el.textContent='−'+n
+    el.style.color=+a===1?(+n>=20?'#ffcd54':'#fff7cb'):'#ff9781'
+    el.style.fontSize=(+n>=20?32:23)+'px'
     $('labels').append(el)
-    effects.push({end,el,start:now})
-  }else if(kind==='swing'||kind==='skill'){
-    rigs[+a].attack=now+.28
-    const col=+a?0x66ffff:0xffb239
-    if(kind==='skill'&&rigs[+a].name==='Corsair'&&(+n===1||+n===4)){
-      const o=ring(col,4)
-      o.position.copy(from);o.position.y=.6
-      effects.push({o,start:now})
-    }else{
-      const o=new T.Mesh(unit.Block,new T.MeshBasicMaterial({color:col,transparent:true}))
-      o.scale.set(.21,kind==='skill' ? .58 : .2,from.distanceTo(end))
-      o.position.copy(from.lerp(end,.5));o.lookAt(end)
-      scene.add(o);effects.push({o,start:now})
-    }
-  }
+    const anchor=screenData[+b===1?1:0]
+    const sign=+u>=anchor[0]?1:-1
+    const dx=sign*[1.6,3.65,2.45][damageLane++%3]
+    effects.push({end:vec(+u+dx,5.1,+v-1.05),el,dx,start:now+Number(lag)})
+  }else if(kind==='skill'&&+a===1)triggered[n-1]=now
 }
 const focus=vec()
+const rad=Math.PI/180
+function pose(rig,a,dt){
+  const [twist,step,bob,rx,ry,rz,lx,ly,lz,hit]=rig.pose
+  const stride=a[8]?Math.sin(now*15):0
+  const g=rig.g
+  const y=Math.atan2(-a[2],-a[3])
+  const delta=y-g.rotation.y
+  if(Math.abs(a[2])+Math.abs(a[3])>.001)g.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(rig.init?1-Math.exp(-30*dt):1)
+  const goal=vec(a[0],0,a[1])
+  if(!rig.init||rig.base.distanceTo(goal)>6)rig.base=goal
+  else rig.base.lerp(goal,1-Math.exp(-36*dt))
+  rig.init=true
+  g.position.copy(rig.base)
+  g.position.y=bob+Math.abs(stride)*.19
+  g.translateZ(-step)
+  rig.body.rotation.y=twist*rad
+  for(const {pivot,s,leg} of rig.moving){
+    if(leg)pivot.rotation.x=stride*s*.6
+    else if(s>0)pivot.rotation.set((rx-stride*8)*rad,ry*rad,rz*rad)
+    else pivot.rotation.set((lx+stride*8)*rad,ly*rad,lz*rad)
+  }
+  const alpha=a[12]>now ? .34:a[13]>now ? .68:1
+  for(const mat of rig.parts){
+    mat.emissive.setRGB(hit*.97,hit*.58,hit*.3)
+    mat.transparent=alpha<1
+    mat.opacity=alpha
+  }
+}
 function draw(dt){
   let dist=95
   if(active&&screenData){
-    const [p,q,status]=screenData
+    const [p,q]=screenData
     const desired=vec(p[0]+Math.max(-11,Math.min(11,(q[0]-p[0])*.28)),1,p[1]+(q[1]-p[1])*.23)
     focus.lerp(desired,1-Math.exp(-11*dt))
-    dist=61*Math.max(1,Math.min(1.7,1/camera.aspect))
+    const ideal=Math.max(47,Math.min(62,43+Math.hypot(q[0]-p[0],q[1]-p[1])*.62))
+    zoom+=(ideal-zoom)*(1-Math.exp(-5*dt))
+    dist=zoom*Math.max(1,Math.min(1.7,1/camera.aspect))
     camera.position.copy(focus).add(vec(0,.85,.527).multiplyScalar(dist))
     camera.lookAt(focus)
     camera.updateMatrixWorld()
@@ -187,17 +219,11 @@ function draw(dt){
       const tag=$('tag'+id)
       g.visible=rig.mark.visible=a[4]>0
       tag.hidden=!g.visible
-      if(!g.visible)continue
-      g.position.set(a[0],a[8]?Math.abs(Math.sin(now*14))*.15:0,a[1])
-      g.rotation.y=Math.atan2(-a[2],-a[3])
-      const strike=Math.max(0,rig.attack-now)
-      for(const limb of rig.moving){
-        limb.pivot.rotation.x=a[8]?Math.sin(now*14)*limb.s*(limb.leg ? .55 : -.19):0
-        if(!limb.leg)limb.pivot.rotation.y=strike*3.5
-      }
-      rig.mark.position.set(a[0],.64,a[1])
+      if(!g.visible){rig.init=false;continue}
+      pose(rig,a,dt)
+      rig.mark.position.set(rig.base.x,.64,rig.base.z)
       const condition=['Aturdido','Silencio','Furia','Sigilo','Protección','Lento'].find((_,i)=>a[i+9]>now)
-      tag.textContent=condition||(id?'Vos':(status!=='Elegí un objetivo'?'▼ Rook':'Rook'))
+      tag.textContent=condition||(id?'Vos':(locked?'▼ Rook':'Rook'))
       tag.style.color=id?'#98ffdb':'#fff1d1'
       place(tag,g.position.clone().add(vec(0,7,0)))
     }
@@ -215,12 +241,12 @@ function draw(dt){
     }
     for(const e of [...effects]){
       const age=now-e.start
-      if(e.el){
-        place(e.el,e.end.clone().add(vec(age*3,2+age*7,0)))
-        e.el.style.opacity=1-age*1.45
-      }else e.o.material.opacity=Math.max(0,1-age*5)
-      if(age>(e.el ? .67 : .2)){
-        if(e.el)e.el.remove();else dispose(e.o)
+      const k=Math.max(0,age/.8)
+      place(e.el,e.end.clone().add(vec(k*e.dx*.57,7.4*(1-(1-k)**2),-k*1.1)))
+      e.el.style.opacity=age<0?0:Math.min(1,(1-k)*3)
+      e.el.style.transform='translate(-50%,-50%) scale('+(1+.38*Math.sin(Math.PI*Math.min(1,k*4)))+')'
+      if(age>.8){
+        e.el.remove()
         effects.splice(effects.indexOf(e),1)
       }
     }
@@ -240,7 +266,7 @@ function updateUI(p,q,end,status){
     if(actor[4]<=0)continue
     chart.fillStyle=color
     chart.beginPath()
-    chart.arc(actor[0],actor[1],actor===q&&status!=='Elegí un objetivo'?6:4.5,0,Math.PI*2)
+    chart.arc(actor[0],actor[1],actor===q&&locked?6:4.5,0,Math.PI*2)
     chart.fill()
   }
   $('hp').textContent=p[4]+' / '+p[5]
@@ -252,14 +278,21 @@ function updateUI(p,q,end,status){
   const sec=Math.max(0,Math.ceil(end-now))
   $('timer').textContent=[Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')
   $('hint').textContent=(q[4]<=0?'Rook reaparece en '+Math.ceil(q[7]-now)+' s':status)+'   ·   '+Math.round(Math.hypot(p[0]-q[0],p[1]-q[1]))+' studs'
+  $('notice').hidden=now>noticeUntil||phase!=='fight'||p[4]<=0
+  $('notice').textContent=noticeText
+  const basicDelay=(selected===0 ? .48:.82)*(p[11]>now ? .58:1)
+  $('cadence').hidden=!locked||phase!=='fight'||p[4]<=0
+  $('cadence').firstElementChild.style.width=Math.min(100,Math.max(0,(1-(basicAt-now)/basicDelay)*100))+'%'
   const banner=$('banner')
   banner.hidden=phase!=='ready'&&p[4]>0
   banner.textContent=phase==='ready'?'En guardia  ·  '+sec:'Volvés en '+Math.max(1,Math.ceil(p[7]-now))+' s'
   for(let i=0;i<4;i++){
     const b=buttons[i],cd=p[15+i]-now
-    const html='<b>'+(cd>0?cd.toFixed(1):keys[i])+'</b>'+skills[selected][i][1]
+    const html='<b>'+(nextSkill===i+1?'2°':queuedSkill===i+1?'…':cd>0?cd.toFixed(1):keys[i])+'</b>'+skills[selected][i][1]
     if(b.innerHTML!==html)b.innerHTML=html
     b.classList.toggle('cool',cd>0||p[9]>now||p[10]>now)
+    b.classList.toggle('pending',queuedSkill===i+1||nextSkill===i+1)
+    b.classList.toggle('used',now-triggered[i]<.47)
   }
 }
 async function step(dt){
@@ -269,7 +302,12 @@ async function step(dt){
   const move=Boolean(horizontal||vertical)
   const args=await tick(dt,action,x||0,z||0,move||lastMove,horizontal,vertical)
   lastMove=move
-  const [stage,time,end,left,right,events,areas,status,result]=args
+  const [stage,time,end,left,right,events,areas,status,result,mine,theirs,strokes,message,pending,lock,next,buffer]=args
+  locked=lock;queuedSkill=pending;basicAt=next;nextSkill=buffer
+  if(message){noticeUntil=time+.83;noticeText=message}
+  rigs[0].pose=theirs.split(',').map(Number)
+  rigs[1].pose=mine.split(',').map(Number)
+  trails(strokes)
   const p=left.split(',').map(Number),q=right.split(',').map(Number)
   now=time;phase=stage
   screenData=[p,q,status]
@@ -291,8 +329,8 @@ async function step(dt){
     $('score').textContent='Vos  '+p[6]+'   /   '+q[6]+'  Rook'
     active=false
     for(const v of rigs){v.g.visible=false;v.mark.visible=false}
-    for(const e of effects){if(e.el)e.el.remove();else dispose(e.o)}
-    effects=[];zones.forEach(dispose);zones=[]
+    for(const e of effects)e.el.remove()
+    effects=[];zones.forEach(dispose);zones=[];trails("")
   }
 }
 let last=performance.now()

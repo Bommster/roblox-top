@@ -2,6 +2,8 @@
 local Tween=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local Look={}
+local Motion=require(script.Parent:WaitForChild("Motion"))
+local motion=Motion.new()
 local V,C=Vector3.new,CFrame.new
 local function rot(x,y,z) return CFrame.Angles(math.rad(x),math.rad(y),math.rad(z)) end
 local rgb=Color3.fromHex
@@ -37,10 +39,6 @@ local function fade(p,d,props)
     Tween:Create(p,TweenInfo.new(d,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props):Play()
     Debris:AddItem(p,d+0.05)
 end
-local function pulse(pos,color,d)
-    local p=effect(V(0.6,0.6,0.6),C(pos),color,Enum.PartType.Ball,0.28)
-    fade(p,0.37,{Size=V(d,d,d)})
-end
 local function label(parent,sz,pos)
     local l=Instance.new("TextLabel")
     l.Font=Enum.Font.GothamBold
@@ -70,11 +68,11 @@ function Look.new(a,me)
     local m=Instance.new("Model")
     m.Name=a.name
     m.Parent=art
-    local v={class=a.class,model=m,bits={},me=me,pos=V(a.x,0,a.z),yaw=0,swing=0,
+    local v={class=a.class,id=a.id,model=m,bits={},me=me,pos=V(a.x,0,a.z),yaw=0,swing=0,
         tint=if me then "53FFD8" else "FF6456",phase=(a.id%5)*0.8}
     local function piece(size,frame,color,parent,sphere)
         local p=part(m,size,color,if sphere then Enum.PartType.Ball else nil)
-        table.insert(v.bits,{part=p,frame=frame,limb=parent})
+        table.insert(v.bits,{part=p,frame=frame,limb=parent,color=p.Color})
         return p
     end
     local coat=if dual then "1A727F" else "993838"
@@ -149,19 +147,22 @@ function Look.step(v,a,target,t,dt)
         v.yaw+=math.atan2(math.sin(yaw-v.yaw),math.cos(yaw-v.yaw))*(1-math.exp(-26*dt))
     end
     local stride=if a.moving then math.sin(t*15+v.phase) else 0
-    local root=C(pos+V(0,0.39+math.abs(stride)*0.23,0))*CFrame.Angles(0,v.yaw,0)
-    local attack=math.max(0,v.swing-t)/0.3
+    local twist,step,bob,rx,ry,rz,lx,ly,lz,hit=motion:pose(a.id,t)
+    local root=C(pos+V(0,0.39+math.abs(stride)*0.19+bob,0))*CFrame.Angles(0,v.yaw,0)*C(0,0,-step)
+    local body=root*rot(0,twist,0)
     local limbs={
         leg1=root*C(0.47,1.43,0)*rot(36*stride,0,0),
         ["leg-1"]=root*C(-0.47,1.43,0)*rot(-36*stride,0,0),
-        arm1=root*C(1.27,3.22,0)*rot(18-stride*8+25*attack,50*attack,8),
-        ["arm-1"]=root*C(-1.27,3.22,0)*rot(13+stride*8+24*attack,-32*attack,-8)
+        arm1=body*C(1.27,3.22,0)*rot(14-stride*8+rx,ry,8+rz),
+        ["arm-1"]=body*C(-1.27,3.22,0)*rot(13+stride*8+lx,ly,-8+lz)
     }
     local alpha=if a.hide>t then 0.68 elseif a.safe>t then 0.33 else 0
     for _,bit in v.bits do
-        bit.part.CFrame=(limbs[bit.limb] or root)*bit.frame
+        bit.part.CFrame=(limbs[bit.limb] or body)*bit.frame
+        if hit>0 or v.lit then bit.part.Color=bit.color:Lerp(Color3.new(1,0.86,0.67),hit*0.88) end
         bit.part.Transparency=alpha
     end
+    v.lit=hit>0
     v.mark.CFrame=C(pos+V(0,0.565,0))*rot(0,0,90)
     v.mark.Transparency=if target then 0.25 elseif v.me then 0.6 else 0.93
     local state=if a.stun>t then "ATURDIDO" elseif a.mute>t then "SILENCIO" elseif a.hide>t then "SIGILO"
@@ -170,40 +171,59 @@ function Look.step(v,a,target,t,dt)
     v.name.TextColor3=rgb(v.tint)
     v.bar.Size=UDim2.fromOffset(math.clamp(96*a.hp/a.max,0,96),6)
 end
+-- Reuse the same local segments between frames. No instances replicate.
+local pool,used,palette={},0,{}
+local function line(x,y,z,u,v,w,width,color,alpha)
+    if width<0.025 or alpha<0.035 or used>=540 then return end
+    local a,b=V(x,y,z),V(u,v,w)
+    local length=(a-b).Magnitude
+    if length<0.01 then return end
+    used+=1
+    if not pool[used] then pool[used]=effect(V(1,1,1),C(),"FFFFFF") end
+    local p=pool[used]
+    palette[color]=palette[color] or rgb(color)
+    p.Color=palette[color];p.Transparency=1-alpha
+    p.Size=V(width,width,length+width*0.33)
+    p.CFrame=CFrame.lookAt((a+b)/2,b,if math.abs(a.Y-b.Y)>length*0.99 then V(1,0,0) else V(0,1,0))
+end
+function Look.forget(id)
+    motion:clear(id)
+end
+function Look.render(t,actors,zones)
+    local old=used;used=0
+    motion:draw(t,actors,zones,line)
+    for i=used+1,old do pool[i].Transparency=1 end
+end
+local lane=0
 function Look.action(e,actors,t)
-    local p=actors[e.actor]
-    local start=V(e.x,3.5,e.z)
-    local goal=V(e.u,3.5,e.v)
-    if e.kind=="swing" or e.kind=="skill" then
-        if not p then return end
-        p.swing=t+0.3
-        local dual=p.class=="Corsair"
-        local col=if dual then "8AF8FF" else "FFC353"
-        if dual and e.kind=="skill" and (e.n==1 or e.n==4) then
-            pulse(start,if e.n==1 then "47BCE1" else "FF994B",6)
-        elseif (start-goal).Magnitude>0.05 then
-            local w=if e.kind=="skill" then 0.48 else 0.17
-            local beam=effect(V(w,if dual then 0.76 else w,(start-goal).Magnitude),
-                CFrame.lookAt((start+goal)/2,goal)*rot(0,0,if dual then 58 else 0),col)
-            fade(beam,0.17,{})
-            pulse(goal,col,if e.kind=="skill" then 4.9 else 2.6)
-        end
-    elseif e.kind=="hit" then
-        local pnt=effect(V(0.1,0.1,0.1),C(goal+V(math.random(-2,2),1,0)),"FFFFFF",nil,1)
-        local gui=billboard(pnt,115,42)
-        local l=label(gui,if e.n>=21 then 26 else 20,0)
-        l.Text="-"..e.n
-        l.TextColor3=rgb(if e.n>=21 then "FFD04D" else "FFEDCF")
-        Tween:Create(pnt,TweenInfo.new(0.63),{Position=pnt.Position+V(1.8,6,0)}):Play()
-        Tween:Create(l,TweenInfo.new(0.34,Enum.EasingStyle.Linear,Enum.EasingDirection.Out,0,false,0.29),
-            {TextTransparency=1,TextStrokeTransparency=1}):Play()
-        Debris:AddItem(pnt,0.68)
-    elseif e.kind=="kill" then pulse(goal,"FF7049",9) end
+    local attacker=actors[e.actor]
+    if not attacker then return end
+    local delay=motion:push(e,attacker.class,t)
+    if e.kind=="hit" then
+        lane=lane%3+1
+        local dx=(if e.u>=e.x then 1 else -1)*({1.6,3.65,2.45})[lane]
+        local start=V(e.u+dx,5.1,e.v-1.05)
+        local dot=effect(V(0.1,0.1,0.1),C(start),"FFFFFF",nil,1)
+        local gui=billboard(dot,146,68)
+        local l=label(gui,if e.n>=20 then 33 else 23,3)
+        l.Text="−"..e.n
+        l.TextColor3=rgb(if attacker.me then (if e.n>=20 then "FFCC52" else "FFF9D1") else "FF9078")
+        l.Font=Enum.Font.GothamBlack
+        l.TextTransparency=1;l.TextStrokeTransparency=1
+        Tween:Create(l,TweenInfo.new(0.065,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,false,delay),
+            {TextTransparency=0,TextStrokeTransparency=0.1}):Play()
+        Tween:Create(dot,TweenInfo.new(0.76,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,false,delay),
+            {Position=start+V(dx*0.57,7.4,-1.1)}):Play()
+        task.delay(0.46+delay,function()
+            if l.Parent then Tween:Create(l,TweenInfo.new(0.28),{TextTransparency=1,TextStrokeTransparency=1}):Play() end
+        end)
+        Debris:AddItem(dot,0.8+delay)
+    end
 end
 function Look.zone(area)
     local p=marker(12,"FF5D15")
     p.CFrame=C(area.x,0.52,area.z)*rot(0,0,90)
-    p.Transparency=0.35
+    p.Transparency=0.68
     return p
 end
 function Look.waypoint(x,z)

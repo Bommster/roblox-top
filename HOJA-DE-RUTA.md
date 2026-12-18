@@ -26,6 +26,12 @@
 
 Se generaron el lugar editable de Roblox y la práctica local. Pasaron las pruebas automáticas de combate, el intercambio entre dos clientes simulados, la inspección del archivo y la práctica en Chrome con ambas clases. Falta entrar a Studio, probar el duelo con dos clientes reales y revisar los controles en un teléfono. [Cómo probarlo](README.md).
 
+## Versión 0.2 · Combate
+
+- Al seleccionar al rival, el personaje se acerca y mantiene el ataque básico. WASD permite controlar la distancia y X cancela la persecución.
+- Los ataques alternan espadas o muestran el retroceso de la pistola. Las ocho habilidades tienen gestos o efectos diferenciados. Se muestra el motivo de los rechazos y el orden de hasta dos habilidades en espera.
+- Se verificaron ambos combos en Chrome y las animaciones del lugar compilado con servicios simulados. Queda pendiente probar el PvP en Studio y ajustar el balance con dos personas.
+
 ## Siguiente prueba de diseño
 
 Una vez validado el duelo, probar una ronda con una salida que abre en el último minuto. El arma inicial queda protegida y el jugador decide si arriesga el botín peleando o lo asegura al salir. Comparar con una segunda variante que conserva el equipo al morir. Medir cuántos vuelven a jugar y si la diferencia de equipo hace que abandonen los nuevos antes de elegir las reglas definitivas.

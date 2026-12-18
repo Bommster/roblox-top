@@ -17,19 +17,19 @@ local A = {
         {name="Wind Charm",bonus="+2 de velocidad",hp=0,speed=2},
     },
     Corsair={
-        weapon="Twin Sabers",hp=165,speed=18.5,range=6.2,delay=0.62,hit=14,
+        weapon="Twin Sabers",hp=165,speed=18.5,range=6.2,delay=0.48,hit=14,
         skills={
             {name="Mist Veil",label="Sigilo",time=13,detail="Invisible 2,4 s. El primer golpe rompe el sigilo."},
-            {name="Hilt Bash",label="Aturdir",time=8,range=7,damage=15,detail="Golpe cercano que aturde durante 0,85 s."},
-            {name="Gale Cut",label="Corte",time=5,range=24,damage=28,detail="Lanza un corte de viento a distancia."},
+            {name="Cross Rush",label="Aturdir",time=8,range=7,damage=10,detail="Dos tajos que aturden durante 0,85 s."},
+            {name="Gale Cut",label="Corte",time=5,range=24,damage=28,detail="Corte a distancia. Con Flurry causa más daño."},
             {name="Flurry",label="Furia",time=12,detail="Ataques más rápidos y más velocidad por 4 s."},
         }
     },
     Gunslinger={
-        weapon="Flintlock",hp=135,speed=16,range=30,delay=1.03,hit=14,
+        weapon="Flintlock",hp=135,speed=16,range=30,delay=0.82,hit=14,
         skills={
             {name="Chain Shot",label="Frenar",time=8,range=31,damage=10,detail="Reduce el movimiento un 48 % por 2 s."},
-            {name="Powder Seal",label="Silencio",time=11,range=26,damage=9,detail="Interrumpe el uso de habilidades por 1,6 s."},
+            {name="Powder Seal",label="Silencio",time=11,range=26,damage=9,detail="Silencia y debilita los básicos durante 1,6 s."},
             {name="Deadeye",label="Precisión",time=6,range=36,damage=29,detail="Disparo potente de largo alcance."},
             {name="Fire Flask",label="Fuego",time=12,range=26,damage=8,detail="Deja fuego en el suelo por 3 s. Salí del círculo."},
         }
@@ -68,5 +68,25 @@ function A.sight(x,z,u,v,padding)
         if lo<hi then return false end
     end
     return true
+end
+-- Attack and cast information is shared between both renderers.
+function A.status(me,enemy,t)
+    if me.stun>t then return "Aturdido" end
+    if me.mute>t then return "Silencio · básicos debilitados" end
+    if me.pending then
+        local skills=A[me.class].skills
+        if me.buffer then return skills[me.pending].name.." → "..skills[me.buffer].name end
+        return skills[me.pending].name.." en espera"
+    end
+    if me.hide>t then return "Sigilo · E o R para atacar" end
+    if not enemy then return "Elegí un objetivo" end
+    if enemy.safe>t then return "Objetivo protegido" end
+    if not A.sight(me.x,me.z,enemy.x,enemy.z) then
+        return if me.follow then "Rodeando cobertura" else "Cobertura"
+    end
+    if A.dist(me.x-enemy.x,me.z-enemy.z)>A[me.class].range then
+        return if me.follow then "En persecución" else "Básico fuera de alcance"
+    end
+    return "Ataque automático"
 end
 return A

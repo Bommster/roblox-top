@@ -35,8 +35,8 @@ cmd.OnServerEvent:Connect(function(player,op,x,z)
         user.ui=true
         match:join(user.id,player.DisplayName,x,z)
     elseif op=="skill" then
-        local ok=match:command(user.id,op,x,z)
-        if ok==false and match.phase=="fight" then out:FireClient(player,false,"Revisá alcance, cobertura o recarga") end
+        local ok,reason=match:command(user.id,op,x,z)
+        if ok==false then out:FireClient(player,false,reason) end
     else match:command(user.id,op,x,z) end
 end)
 
@@ -62,7 +62,7 @@ local function send()
         end
         out:FireClient(player,{id=user.id,phase=match.phase,practice=match.practice,t=t,
             finish=match.untilTime,round=match.round,actors=list,fx=events,zones=match.zones,
-            cd=if p then p.cd else {},target=if p and p.locked and shown(p.target) then p.target else -1,
+            follow=p and p.follow,pending=p and p.pending,buffer=p and p.buffer,attack=p and p.attack,cd=if p then p.cd else {},target=if p and p.locked and shown(p.target) then p.target else -1,
             ranking=ranking,result=match.result})
     end
     table.clear(match.events)

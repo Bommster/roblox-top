@@ -60,6 +60,9 @@
         "Play": {
           "$path": "src/Play.client.luau"
         },
+        "Motion": {
+          "$path": "src/Motion.luau"
+        },
         "Look": {
           "$path": "src/Look.luau"
         },
