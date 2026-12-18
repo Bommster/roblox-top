@@ -19,7 +19,8 @@ local function check(object,path)
 end
 check(client.Motion,"Motion");check(shared.Arena,"Arena");check(client.Play,"Play.client");check(client.Look,"Look")
 check(client.HUD,"HUD");check(server.Simulation,"Simulation");check(server.Game,"Game.server")
-local data={stage={},rigs={},cover=A.cover,flask=A.Gunslinger.skills[4],width=A.width,depth=A.depth}
+check(server.Inventory,"Inventory")
+local data={stage={},rigs={},arena={classes=A.classes,items=A.items,channel=A.channel},cover=A.cover,flask=A.Gunslinger.skills[4],width=A.width,depth=A.depth}
 local function shape(p)
     local arr={p.CFrame:GetComponents()}
     for i,n in arr do arr[i]=math.round(n*10000)/10000 end
@@ -59,20 +60,30 @@ for i,class in A.classes do
         entry.joint=bit.limb
         table.insert(pieces,entry)
     end
+    data.arena[class]=A[class]
     data.rigs[class]=pieces
     a.hp=0;look.step(v,a,false,1.05,0.05);assert(v.model.Parent==nil)
     a.hp=120;look.step(v,a,true,1.1,0.05);assert(v.model.Parent)
     table.insert(fighters,a)
 end
-print("PASS rbxl: camera, remotes, scripts, cover,",#data.stage,"anchored parts and both pirate rigs")
+print("PASS rbxl: camera, remotes, scripts, cover,",#data.stage,"anchored parts and all four pirate rigs")
 -- Run the production pose and segment renderers, including vertical and
 -- horizontal strokes, without creating marketplace dependencies.
-local rigs={look.new(fighters[1],true),look.new(fighters[2],false)}
+local rigs={}
+for id,fighter in fighters do rigs[id]=look.new(fighter,id==1) end
 local t=1
 for id,fighter in fighters do
     for index=0,4 do
         local k=if index==0 then "swing" else "skill"
-        local event={actor=id,other=3-id,kind=k,n=index,x=0,z=0,u=if id==1 then 5 else 14,v=1}
+        local event={actor=id,other=if id==1 then 2 else 1,kind=k,n=index,x=0,z=0,u=if id==1 then 5 else 14,v=1}
+        if index>0 then
+            local wind=A[fighter.class].skills[index].wind
+            fighter.wind={i=index,start=t,finish=t+wind}
+            look.step(rigs[id],fighter,false,t+wind/2,1/60)
+            look.render(t+wind/2,fighters,{},nil,{{x=1,z=1,item=3}},{x=10,z=0})
+            t+=wind
+            fighter.wind=nil
+        end
         look.action(event,rigs,t)
         local zones={}
         if id==2 and index==4 then zones={{x=14,z=1}} end
@@ -95,7 +106,7 @@ for id,fighter in fighters do
         end
     end
 end
-print("PASS both basic attack poses, eight skills, finite segment transforms and effect cleanup")
+print("PASS four basic attack poses, sixteen skills with wind-up, finite segment transforms and effect cleanup")
 fs.writeFile("build/geometry.json",json.encode("json",data))
 -- Lune has no running input events or computed UI layout. Stub only these.
 local signal={Connect=function()end}
@@ -118,6 +129,14 @@ for _,touch in {false,true} do
     end
     packet.actors={fighters[1]}
     view:update(packet,fighters[1],nil,2)
+    packet.docked=true
+    packet.wait=true
+    packet.profile={item=3,class="Tidekeeper",owned={1,2,3},last={items={3},won=true,deaths=1,kills=2}}
+    view:update(packet,fighters[1],nil,3)
+    assert(view:menu() and not view.live)
+    packet.wait=false
+    view:update(packet,nil,nil,4)
+    assert(view:menu())
 end
 print("PASS HUD construction, menu, countdown, round, results (mock input events)")
 
@@ -127,7 +146,8 @@ local function event()
 end
 local incoming=event()
 local cursor=r.Vector2.new(250,300)
-local input={TouchEnabled=false,MouseEnabled=true,InputBegan=event(),TouchTap=event(),
+local shift=false
+local input={TouchEnabled=false,MouseEnabled=true,IsKeyDown=function()return shift end,InputBegan=event(),TouchTap=event(),
     GetFocusedTextBox=function() return nil end,GetMouseLocation=function() return cursor end}
 local lastAction
 local function branch(children)
@@ -195,6 +215,7 @@ sample.actors=fighters
 incoming.fire(sample)
 render(1/30)
 -- With the cursor on a character, F still sends ground coordinates, never an id.
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.F1},false)
 sample.id=2
 incoming.fire(sample)
 input.InputBegan.fire({KeyCode=r.Enum.KeyCode.F},false)
@@ -217,4 +238,17 @@ scene.CurrentCamera.ViewportPointToRay=cursorRay(3)
 render(1/30)
 input.TouchTap.fire({cursor},false)
 assert(lastAction[1]=="flask" and lastAction[2]==3 and lastAction[3]==0)
-print("PASS client startup, camera, click targeting, touch, no WASD/T, stealth and ground targeting (mock services)")
+sample.sandbox=true
+incoming.fire(sample)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.F1},false)
+assert(lastAction[1]=="portal")
+sample.id=4
+sample.actors=fighters
+incoming.fire(sample)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.Q},false)
+assert(lastAction[1]=="skill" and lastAction[2]==1 and lastAction[3]==nil)
+shift=true
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.E},false)
+input.InputBegan.fire(click,false)
+assert(lastAction[1]=="skill" and lastAction[2]==2 and lastAction[3] and lastAction[3]~=4)
+print("PASS client startup, camera, click targeting, touch, no WASD/T, stealth, F1 and Shift support (mock services)")

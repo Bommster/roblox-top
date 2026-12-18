@@ -132,7 +132,10 @@ UIS.InputBegan:Connect(function(input,used)
     if input.KeyCode==key.Escape then ui.armed=nil;return end
     if used or UIS:GetFocusedTextBox() then return end
     local k=input.KeyCode
-    if skills[k] then ui:choose(skills[k])
+    if k==key.F1 then ui:portal()
+    elseif skills[k] then
+        local aid=mine.class=="Tidekeeper" and (UIS:IsKeyDown(key.LeftShift) or UIS:IsKeyDown(key.RightShift))
+        ui:choose(skills[k],aid)
     elseif k==key.X then ui:stop()
     elseif input.UserInputType==Enum.UserInputType.MouseButton1 then pointAt(UIS:GetMouseLocation(),0)
     elseif input.UserInputType==Enum.UserInputType.MouseButton2 then ui.armed=nil end
@@ -195,7 +198,7 @@ Run:BindToRenderStep("HarborCamera",Enum.RenderPriority.Camera.Value+5,function(
     camera.FieldOfView=48
     camera.CFrame=CFrame.lookAt(camFocus+V(0,0.85,0.527)*distance,camFocus)
     camera.Focus=CFrame.new(camFocus)
-    if snapshot then Look.render(t,snapshot.actors,snapshot.zones,fireGuide()) end
+    if snapshot then Look.render(t,snapshot.actors,snapshot.zones,fireGuide(),snapshot.loot,snapshot.portal) end
     pointer()
 end)
 cmd:FireServer("hello")

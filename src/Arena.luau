@@ -11,31 +11,59 @@ local A = {
         {-14,19,7,4,"cargo"},{14,-19,7,4,"cargo"},
         {-49,12,6,4,"cargo"},{49,-12,6,4,"cargo"},
     },
-    classes={"Corsair","Gunslinger"},
+    classes={"Corsair","Gunslinger","Stormcaller","Tidekeeper"},
+    -- Gold, blue and purple chests. Each contains one permanent unlock.
+    chests={{-40,0,3},{40,0,3},{0,-31,4},{0,31,5},{0,0,6}},
+    exitSeconds=60,channel=1.5,
     items={
         {name="Iron Charm",bonus="+25 de vida",hp=25,speed=0},
         {name="Wind Charm",bonus="+2 de velocidad",hp=0,speed=2},
+        {name="Gull Feather",bonus="+12 vida · +1 vel.",hp=12,speed=1,tier="Común",hue="FFCB73"},
+        {name="Tide Pearl",bonus="+34 de vida",hp=34,speed=0,tier="Raro",hue="65CDFF"},
+        {name="Squall Ring",bonus="+2,5 velocidad",hp=0,speed=2.5,tier="Raro",hue="65CDFF"},
+        {name="Dusk Compass",bonus="+22 vida · +1,5 vel.",hp=22,speed=1.5,tier="Épico",hue="DA98FF"},
     },
     Corsair={
         weapon="Twin Sabers",hp=165,speed=18.5,range=6.2,delay=0.48,hit=14,
         skills={
-            {name="Mist Veil",label="Sigilo",time=13,detail="Invisible 2,4 s. Clic en el rival rompe el sigilo."},
-            {name="Cross Rush",label="Aturdir",time=8,range=7,damage=10,detail="Dos tajos que aturden durante 0,85 s."},
-            {name="Gale Cut",label="Corte",time=5,range=24,damage=28,detail="Corte a distancia. Con Flurry causa más daño."},
-            {name="Flurry",label="Furia",time=12,detail="Ataques más rápidos y más velocidad por 4 s."},
+            {name="Mist Veil",wind=0.33,label="Sigilo",time=13,detail="Invisible 2,4 s. Clic en el rival rompe el sigilo."},
+            {name="Cross Rush",wind=0.4,label="Aturdir",time=8,range=7,damage=10,detail="Dos tajos que aturden durante 0,85 s."},
+            {name="Gale Cut",wind=0.53,label="Corte",time=5,range=24,damage=28,detail="Corte a distancia. Con Flurry causa más daño."},
+            {name="Flurry",wind=0.3,label="Furia",time=12,detail="Ataques más rápidos y más velocidad por 4 s."},
         }
     },
     Gunslinger={
         weapon="Flintlock",hp=135,speed=16,range=30,delay=0.82,hit=14,
         skills={
-            {name="Chain Shot",label="Frenar",time=8,range=31,damage=10,detail="Reduce el movimiento un 48 % por 2 s."},
-            {name="Powder Seal",label="Silencio",time=11,range=26,damage=9,detail="Silencia y debilita los básicos durante 1,6 s."},
-            {name="Deadeye",label="Precisión",time=6,range=36,damage=29,detail="Disparo potente de largo alcance."},
-            {name="Fire Flask",label="Fuego",ground=true,time=12,range=26,radius=6,duration=3,
+            {name="Chain Shot",wind=0.37,label="Frenar",time=8,range=31,damage=10,detail="Reduce el movimiento un 48 % por 2 s."},
+            {name="Powder Seal",wind=0.43,label="Silencio",time=11,range=26,damage=9,detail="Silencia y debilita los básicos durante 1,6 s."},
+            {name="Deadeye",wind=0.77,label="Precisión",time=6,range=36,damage=29,detail="Disparo potente de largo alcance."},
+            {name="Fire Flask",wind=0.47,label="Fuego",ground=true,time=12,range=26,radius=6,duration=3,
                 damage=8,burn=6,interval=0.5,detail="Al piso. Revela en radio 6 durante 3 s. Alcance 26."},
+        }
+    },
+    Stormcaller={
+        weapon="Storm Trident",hp=128,speed=16,range=26,delay=0.88,hit=13,
+        skills={
+            {name="Frost Wake",wind=0.40,label="Escarcha",time=7,range=29,damage=13,detail="Frena al rival durante 2,4 s."},
+            {name="Static Bind",wind=0.50,label="Descarga",time=10,range=24,damage=11,detail="Aturde al rival durante 0,75 s."},
+            {name="Skyfall",wind=0.80,label="Rayo",time=7,range=32,damage=32,detail="Rayo de 32 de daño. Suma 8 si el rival está lento."},
+            {name="Cyclone",wind=0.47,label="Ciclón",time=12,detail="Empuja y daña a rivales en un radio de 12."},
+        }
+    },
+    Tidekeeper={
+        weapon="Sun Staff",hp=146,speed=16.5,range=25,delay=0.74,hit=13,
+        skills={
+            {name="Mending Tide",wind=0.6,label="Sanar",time=10,aid=26,detail="Cura 34 de vida. Shift + Q y clic para curar a otro."},
+            {name="Reef Ward",wind=0.37,label="Escudo",time=12,aid=26,detail="Absorbe 25 de daño por 4 s. Shift + E y clic para darlo."},
+            {name="Sun Lance",wind=0.53,label="Lanza",time=5,range=30,damage=24,detail="Lanza de luz que causa 24 de daño y frena 1,6 s."},
+            {name="Fair Wind",wind=0.33,label="Viento",time=11,detail="Limpia el freno y acelera movimiento y básicos 3 s."},
         }
     }
 }
+function A.validGear(class,item)
+    return table.find(A.classes,class)~=nil and type(item)=="number" and item==item and A.items[item]~=nil
+end
 function A.dist(x,z)
     return math.sqrt(x*x + z*z)
 end
@@ -95,6 +123,10 @@ function A.destination(x,z,px,pz)
 end
 -- Attack and cast information is shared between both renderers.
 function A.status(me,enemy,t)
+    if me.out then return "En el puerto" end
+    if me.extract then return string.format("Extrayendo · %.1f s",math.max(0,me.extract-t)) end
+    if me.wind then return A[me.class].skills[me.wind.i].name.." · preparando" end
+    if (me.interrupted or 0)>t then return "Casteo interrumpido" end
     if me.stun>t then return "Aturdido" end
     if me.mute>t then return "Silencio · básicos debilitados" end
     if me.pending then

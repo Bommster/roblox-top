@@ -75,7 +75,10 @@ function Look.new(a,me)
         table.insert(v.bits,{part=p,frame=frame,limb=parent,color=p.Color})
         return p
     end
-    local coat=if dual then "1A727F" else "993838"
+    local mage=a.class=="Stormcaller"
+    local staff=mage or a.class=="Tidekeeper"
+    local gem=if mage then "B18BFF" else "64FFE4"
+    local coat=if dual then "1A727F" elseif mage then "443C92" elseif staff then "168A72" else "993838"
     piece(V(2,1.95,1.16),C(0,2.5,0),coat)
     piece(V(1.25,1.88,1.22),C(0,2.5,0),colors.sail)
     piece(V(2.1,0.45,1.34),C(0,1.94,0),colors.leather)
@@ -100,6 +103,13 @@ function Look.new(a,me)
             piece(V(0.43,1.14,0.23),C(0,-1.13,-0.67),colors.brass,arm)
             piece(V(0.27,0.5,2.55),C(0,-0.92,-2.03)*rot(10,0,0),"CEE9F4",arm)
             piece(V(0.22,0.34,0.86),C(0,-0.54,-3.35)*rot(32,0,0),colors.sail,arm)
+        elseif staff and s==1 then
+            piece(V(.24,4.8,.24),C(0,0,-.42),colors.leather,arm)
+            piece(V(.48,.4,.48),C(0,1.76,-.42),colors.brass,arm)
+            piece(V(.85,1.15,.85),C(0,2.45,-.42),gem,arm,true)
+            for _,k in {-1,1} do
+                piece(V(.22,1.5,.25),C(k*.54,2.28,-.42)*rot(0,0,k*(if mage then -18 else 23)),colors.brass,arm)
+            end
         elseif s==1 then
             piece(V(0.46,0.91,0.52),C(0,-1.11,-0.16)*rot(20,0,0),colors.leather,arm)
             piece(V(0.61,0.64,2.55),C(0,-0.62,-1.12),colors.navy,arm)
@@ -108,7 +118,14 @@ function Look.new(a,me)
         end
     end
     piece(V(1.78,0.62,1.56),C(0,4.98,0),if dual then "B8373F" else colors.navy)
-    if dual then
+    if staff then
+        piece(V(2.64,0.32,2.05),C(0,5.1,0),coat)
+        piece(V(1.86,.61,1.72),C(0,5.44,0),if mage then coat else colors.sail)
+        piece(V(1.45,.29,1.5),C(0,5.87,0),colors.brass)
+        if mage then piece(V(1,0.77,1.2),C(0,6.26,0)*rot(0,0,18),coat) end
+        piece(V(.6,.67,.44),C(0,5.4,-.96),gem,nil,true)
+        piece(V(2.1,2.9,.36),C(0,2.62,1.04)*rot(-16,0,0),coat)
+    elseif dual then
         piece(V(0.56,0.48,0.5),C(-0.78,4.97,0.73),"BA393C")
         piece(V(0.42,1.6,0.21),C(-1.2,4.46,1)*rot(12,0,-30),"BA393C")
     else
@@ -147,7 +164,7 @@ function Look.step(v,a,target,t,dt)
         v.yaw+=math.atan2(math.sin(yaw-v.yaw),math.cos(yaw-v.yaw))*(1-math.exp(-26*dt))
     end
     local stride=if a.moving then math.sin(t*15+v.phase) else 0
-    local twist,step,bob,rx,ry,rz,lx,ly,lz,hit=motion:pose(a.id,t)
+    local twist,step,bob,rx,ry,rz,lx,ly,lz,hit=motion:pose(a.id,t,a.wind,a.class)
     local root=C(pos+V(0,0.39+math.abs(stride)*0.19+bob,0))*CFrame.Angles(0,v.yaw,0)*C(0,0,-step)
     local body=root*rot(0,twist,0)
     local limbs={
@@ -167,6 +184,8 @@ function Look.step(v,a,target,t,dt)
     v.mark.Transparency=if target then 0.25 elseif v.me then 0.6 else 0.93
     local state=if a.stun>t then "ATURDIDO" elseif a.mute>t then "SILENCIO" elseif a.hide>t then "SIGILO"
         elseif a.safe>t then "PROTECCIÓN" elseif a.slow>t then "LENTO" elseif a.rage>t then "FURIA" else a.name
+    if a.wind then state="CAST  "..string.format("%.1f",math.max(0,a.wind.finish-t)).." s" end
+    if a.extract then state="EXTRAYENDO" end
     v.name.Text=(if target then "▼ " else "")..state
     v.name.TextColor3=rgb(v.tint)
     v.bar.Size=UDim2.fromOffset(math.clamp(96*a.hp/a.max,0,96),6)
@@ -189,10 +208,11 @@ end
 function Look.forget(id)
     motion:clear(id)
 end
-function Look.render(t,actors,zones,guide)
+function Look.render(t,actors,zones,guide,loot,portal)
     local old=used;used=0
     if guide then Motion.guide(guide,line) end
     motion:draw(t,actors,zones,line)
+    Motion.world(t,loot or {},portal,line)
     for i=used+1,old do pool[i].Transparency=1 end
 end
 local lane=0

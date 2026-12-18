@@ -78,30 +78,72 @@ function pirate(name,id){
   const mark=ring(id?0x20ffce:0xff5839)
   rigs[id]={g,body,moving,mark,name,parts,init:false,pose:[]}
 }
-const skills=[
-  [['Mist Veil','Sigilo'],['Cross Rush','Tajos'],['Gale Cut','Corte'],['Flurry','Furia']],
-  [['Chain Shot','Frenar'],['Powder Seal','Silencio'],['Deadeye','Precisión'],['Fire Flask','Fuego']]
-]
-const classes=['Corsair','Gunslinger'],keys=['Q','E','R','F']
+const db=geo.arena,classes=db.classes,keys=['Q','E','R','F']
+const skills=classes.map(c=>db[c].skills.map(s=>[s.name,s.label]))
 const buttons=[...$('skills').children]
 let selected=0,charm=1,active=false,now=0,phase='waiting',previous='',tick,screenData
 let queued=[],zones=[],effects=[]
 let armed=0,cursor=null,destination=null,hitUntil=-1,concealed=false,enemyKills=0
 const canvas=renderer.domElement
+let portal,loot=[],bag=[],rivalOut=false
+const guest=location.hash==='#duel'&&!!window.opener
+const keyName='harbor.profile.v1.'+(guest?2:1)
+let profile={owned:[1,2]}
+const namesOf=list=>list.map(id=>db.items[id-1].name).join(' · ')
+const numbers=list=>list?list.split(',').map(Number):[]
+try{
+  const saved=JSON.parse(localStorage.getItem(keyName))
+  if(saved&&Array.isArray(saved.owned)&&saved.owned.every(n=>db.items[n-1])){
+    profile=saved
+    if(classes.includes(saved.chosen))selected=classes.indexOf(saved.chosen)
+    if(profile.owned.includes(saved.item))charm=saved.item
+  }
+  $('save').textContent='Inventario local'
+}catch{$('save').textContent='Solo esta sesión'}
+function save(){
+  profile.item=charm;profile.chosen=classes[selected]
+  try{
+    localStorage.setItem(keyName,JSON.stringify(profile))
+    $('save').textContent='Guardado en este navegador'
+  }catch{$('save').textContent='Solo esta sesión'}
+}
 function refresh(){
-  $('description').replaceChildren(...skills[selected].map(([s],i)=>{
+  const c=db[classes[selected]],item=db.items[charm-1]
+  $('statsLine').textContent=(c.hp+item.hp)+' vida · '+(c.speed+item.speed)+' vel.'
+  if(profile.last){
+    const {won,items,kills,lost}=profile.last
+    const lead=document.createElement('b')
+    lead.textContent=(won?'Última extracción':'Tiempo agotado')+'   ·   '+kills+' bajas'
+    $('receipt').replaceChildren(lead,won?(namesOf(items)||'Volviste sin botín.'):'Botín sin extraer · '+lost)
+  }
+  $('description').replaceChildren(...c.skills.map((s,i)=>{
     const d=document.createElement('div')
-    d.innerHTML='<kbd>'+keys[i]+'</kbd>'+s+(selected===0&&(i===0||i===3)?' · propio':selected===1&&i===3?' · al piso':'')
+    d.innerHTML='<kbd>'+keys[i]+'</kbd>'+s.name+'<em>'+s.wind.toFixed(2)+' s</em><small>'+s.detail+'</small>'
     return d
   }))
   for(const [name,idx] of [['classes',selected],['items',charm-1]]){
-    ;[...$(name).children].forEach((el,i)=>el.classList.toggle('on',i===idx))
+    ;[...$(name).children].forEach((el,i)=>{
+      el.classList.toggle('on',i===idx)
+      if(name==='items'){
+        const item=db.items[i]
+        el.disabled=!profile.owned.includes(i+1)
+        el.querySelector('small').textContent=el.disabled?item.tier+' · sin extraer':item.bonus
+      }
+    })
   }
 }
-for(let i=0;i<2;i++){
-  $('classes').children[i].onclick=()=>{selected=i;refresh()}
-  $('items').children[i].onclick=()=>{charm=i+1;refresh()}
-}
+classes.forEach((name,i)=>{
+  const b=document.createElement('button')
+  b.innerHTML=name+'<small>'+db[name].weapon+'</small>'
+  b.onclick=()=>{selected=i;refresh()}
+  $('classes').append(b)
+})
+db.items.forEach((item,i)=>{
+  const b=document.createElement('button')
+  b.innerHTML='<i style="--jewel:#'+(item.hue||'82F1D0')+'"></i><span>'+item.name+'<small></small></span>'
+  b.onclick=()=>{charm=i+1;refresh()}
+  $('items').append(b)
+})
 refresh()
 function dispose(obj){
   scene.remove(obj)
@@ -109,26 +151,93 @@ function dispose(obj){
 }
 let noticeUntil=0,locked=false,queuedSkill=0,nextSkill=0,basicAt=0,noticeText='',zoom=61,damageLane=0
 const triggered=[-1,-1,-1,-1]
-function start(){
+let partner=guest?window.opener:null,paired=false,pairRunning=false,otherReady,remoteQueue=[]
+const otherName=()=>paired?'Rival':'Rook'
+function start(other){
+  save()
+  paired=Boolean(other)
+  pairRunning=paired
+  $('opponent').textContent=otherName()
+  portal=null;loot=[];bag=[];rivalOut=false
   armed=0;cursor=destination=null;hitUntil=-1;concealed=false;enemyKills=0
   noticeUntil=0;basicAt=0;locked=false
   triggered.fill(-1)
   for(const v of rigs){dispose(v.g);dispose(v.mark)}
   pirate(classes[selected],1)
-  pirate(classes[1-selected],0)
-  active=true;queued=[[classes[selected],charm]]
+  pirate(other||(selected===0?'Gunslinger':'Corsair'),0)
+  active=true;queued=guest?[]:[[classes[selected],charm]]
   $('menu').hidden=true
   $('hud').hidden=false
   $('labels').hidden=false
   $('finish').hidden=true
-  previous='';screenData=null
+  previous='';screenData=null;phase="waiting";now=0
 }
-$('start').onclick=start
-$('replay').onclick=()=>{ $('menu').hidden=false;$('finish').hidden=true }
+function send(type,data){partner?.postMessage({type,data},'*')}
+function dock(){
+  $('menu').hidden=false;$('finish').hidden=true
+  $('start').disabled=pairRunning
+  $('versus').disabled=pairRunning
+  $('controls').textContent='Clic en el piso para correr · Clic en el rival para atacar · X para cancelar'
+  if(pairRunning)$('controls').textContent='Esperando al otro jugador. Ya podés preparar tu próxima salida.'
+  $('mode').textContent=guest?'◆  MUELLE   /   JUGADOR 2':'◆  MUELLE   /   5 MIN'
+  refresh()
+}
+if(guest){
+  $('versus').hidden=true
+  $('mode').textContent='◆  MUELLE   /   JUGADOR 2'
+}
+$('start').onclick=()=>{
+  if(guest){
+    send('ready',[classes[selected],charm])
+    $('start').disabled=true
+  }else{
+    if(partner&&!partner.closed)partner.close()
+    partner=null
+    start()
+  }
+}
+$('versus').onclick=()=>{
+  if(partner&&!partner.closed){partner.focus();return}
+  partner=window.open(location.href.split('#')[0]+'#duel','_blank','popup,width=980,height=710')
+  $('controls').textContent=partner?'Esperando al jugador 2. Elegí clase en la otra ventana y pulsá «Listo para el duelo».':'Permití las ventanas emergentes para jugar el duelo local.'
+  if(partner)$('versus').disabled=true
+}
+function endPair(){
+  pairRunning=false
+  if(!$('menu').hidden)dock()
+  $('replay').disabled=false
+  $('replay').textContent='Volver al muelle'
+}
+window.addEventListener('message',event=>{
+  if(!partner||event.source!==partner)return
+  const {type,data}=event.data||{}
+  if(!guest&&type==='ready'&&!active&&!pairRunning){
+    otherReady=data
+    remoteQueue=[]
+    send('begin',classes[selected])
+    start(data[0])
+  }else if(guest&&type==='begin'){
+    start(data)
+  }else if(guest&&type==='state'&&active){
+    renderState(data)
+  }else if(!guest&&type==='command'&&pairRunning&&remoteQueue.length<6){
+    remoteQueue.push(data)
+  }else if(guest&&type==='end')endPair()
+})
+$('replay').onclick=()=>{
+  dock()
+}
+$('portal').onclick=()=>{
+  if(phase!=='fight')return
+  armed=0
+  if(portal)command('go',...portal)
+  else command('portal')
+}
 function command(name,x=0,z=0){
+  if(guest&&active){send("command",[name,x,z]);return}
   if(active&&queued.length<6)queued.push([name,x,z])
 }
-function selectSkill(i){
+function selectSkill(i,aid=false){
   if(!active||!screenData||screenData[0][4]<=0)return
   if(armed===i){armed=0;return}
   const p=screenData[0]
@@ -141,7 +250,8 @@ function selectSkill(i){
     noticeUntil=now+.83
     return
   }
-  if(selected===0&&(i===1||i===4)){
+  const sk=db[classes[selected]].skills[i-1]
+  if(!sk.range&&!(aid&&sk.aid)){
     armed=0;command('skill',i)
   }else{
     armed=i
@@ -157,7 +267,8 @@ for(let i=0;i<4;i++)buttons[i].onclick=()=>selectSkill(i+1)
 window.onkeydown=e=>{
   if(e.repeat||!active||e.altKey||e.ctrlKey||e.metaKey)return
   const k=e.key.toUpperCase()
-  if(keys.includes(k))selectSkill(keys.indexOf(k)+1)
+  if(k==='F1'){e.preventDefault();$('portal').click();return}
+  if(keys.includes(k))selectSkill(keys.indexOf(k)+1,e.shiftKey)
   if(/^[1-4]$/.test(k))selectSkill(Number(k))
   if(k==='X')stop()
   if(k==='ESCAPE')armed=0
@@ -254,7 +365,7 @@ function updatePointer(){
     pointer.dataset.valid=(ground?!spot?.reason:over)?'yes':'no'
     pointer.lastElementChild.textContent=ground&&spot?.distance!==undefined?Math.ceil(spot.distance)+' / '+fire.range+' studs':armed?skills[selected][armed-1][0]:locked?'Atacando':'Atacar'
   }
-  const queuedTarget=queuedSkill&&(selected===1||queuedSkill===2||queuedSkill===3)
+  const queuedTarget=queuedSkill&&db[classes[selected]].skills[queuedSkill-1].range
   reticle.hidden=!box||!(locked||over||queuedTarget)
   if(!reticle.hidden){
     reticle.dataset.mode=armed&&over||queuedTarget&&!locked?'cast':locked?'attack':'hover'
@@ -358,9 +469,9 @@ function draw(dt){
   let dist=95
   if(active&&screenData){
     const [p,q]=screenData
-    const desired=concealed?vec(p[0],1,p[1]):vec(p[0]+Math.max(-11,Math.min(11,(q[0]-p[0])*.28)),1,p[1]+(q[1]-p[1])*.23)
+    const desired=concealed||rivalOut?vec(p[0],1,p[1]):vec(p[0]+Math.max(-11,Math.min(11,(q[0]-p[0])*.28)),1,p[1]+(q[1]-p[1])*.23)
     focus.lerp(desired,1-Math.exp(-11*dt))
-    const ideal=concealed?58:Math.max(47,Math.min(62,43+Math.hypot(q[0]-p[0],q[1]-p[1])*.62))
+    const ideal=concealed||rivalOut?58:Math.max(47,Math.min(62,43+Math.hypot(q[0]-p[0],q[1]-p[1])*.62))
     zoom+=(ideal-zoom)*(1-Math.exp(-5*dt))
     dist=zoom*Math.max(1,Math.min(1.7,1/camera.aspect))
     camera.position.copy(focus).add(vec(0,.85,.527).multiplyScalar(dist))
@@ -375,7 +486,8 @@ function draw(dt){
       pose(rig,a,dt)
       rig.mark.position.set(rig.base.x,.64,rig.base.z)
       const condition=a[12]>now?'Sigilo':['Aturdido','Silencio','Furia','Sigilo','Protección','Lento'].find((_,i)=>a[i+9]>now)
-      tag.textContent=condition||(id?'Vos':(locked?'▼ Rook':'Rook'))
+      const wind=a[19]?db[rig.name].skills[a[19]-1].name:null
+      tag.textContent=wind||(a[23]?'Extrayendo':condition)||(id?'Vos':(locked?'▼ ':'')+otherName())+(a[22]?'  +'+a[22]:'')
       tag.style.color=id?'#98ffdb':'#fff1d1'
       place(tag,g.position.clone().add(vec(0,7,0)))
     }
@@ -415,6 +527,18 @@ function updateUI(p,q,end,status){
   chart.clearRect(-68,-48,136,96)
   chart.fillStyle='#68818a'
   for(const [x,z,w,h] of geo.cover)chart.fillRect(x-w/2,z-h/2,w,h)
+  for(const [x,z,item] of loot){
+    chart.fillStyle='#'+db.items[item-1].hue
+    chart.fillRect(x-3,z-3,6,6)
+  }
+  if(portal){
+    chart.strokeStyle='#a4ffeb';chart.lineWidth=2
+    chart.beginPath();chart.arc(...portal,6,0,Math.PI*2);chart.stroke()
+  }
+  $('cargoLabel').textContent='BOTÍN  /  '+bag.length
+  $('cargoText').textContent=bag.length?db.items[bag.at(-1)-1].name:'Acercate a un cofre'
+  $('cargoText').title=namesOf(bag)
+  $('portal').textContent=portal?'Ir al portal':'F1 · Abrir portal'
   for(const [actor,color] of [[q,'#ff8877'],[p,'#76e8cb']]){
     if(actor[4]<=0)continue
     chart.fillStyle=color
@@ -423,7 +547,7 @@ function updateUI(p,q,end,status){
     chart.fill()
   }
   $('hp').textContent=p[4]+' / '+p[5]
-  $('botHp').textContent=concealed?'Sigilo':q[4]+' / '+q[5]
+  $('botHp').textContent=rivalOut?'En el muelle':concealed?'Sigilo':q[4]+' / '+q[5]
   $('life').style.width=p[4]/p[5]*100+'%'
   $('botLife').style.width=concealed?'0%':q[4]/q[5]*100+'%'
   $('me').textContent=rigs[1].name+' · '+p[6]+' bajas'
@@ -433,19 +557,29 @@ function updateUI(p,q,end,status){
   if(p[4]<=0||phase!=='fight')armed=0
   const distance=Math.round(Math.hypot(p[0]-q[0],p[1]-q[1]))
   const hint=$('hint')
-  hint.dataset.state=armed?'aim':locked?'attack':p[8]?'move':'idle'
+  const casting=p[19]||p[23]
+  $('castbar').hidden=!casting
+  if(casting){
+    const length=p[19]?p[21]-p[20]:db.channel
+    const percent=100*(1-((p[21]||p[23])-now)/length)
+    $('castbar').firstElementChild.style.width=Math.max(0,Math.min(100,percent))+'%'
+  }
+  hint.dataset.state=armed?'aim':casting?'cast':locked?'attack':p[8]?'move':'idle'
   hint.textContent=armed?skills[selected][armed-1][0]+' · clic en el rival':
-    concealed?(p[18]>now?'Rook en sigilo':'Rook en sigilo · F y clic en el piso'):
-    q[4]<=0?'Rook reaparece en '+Math.max(1,Math.ceil(q[7]-now))+' s':
+    casting||p[26]>now?status:p[24]>now?'Objetivo fuera de alcance o en cobertura':
+    p[25]>now&&bag.length?'Recogiste '+db.items[bag.at(-1)-1].name:
+    rivalOut?'Tu rival ya extrajo · buscá el portal':
+    concealed?otherName()+' en sigilo'+(selected===1&&p[18]<=now?' · F y clic en el piso':''):
+    q[4]<=0?otherName()+' reaparece en '+Math.max(1,Math.ceil(q[7]-now))+' s':
     (now<hitUntil&&locked?'¡Golpe!':status)+'   ·   '+distance+' studs'
   $('notice').hidden=now>noticeUntil||phase!=='fight'||p[4]<=0||(groundAim()&&!cursor?.touch&&noticeText==='Fuera de alcance')
   $('notice').textContent=noticeText
-  const basicDelay=(selected===0 ? .48:.82)*(p[11]>now ? .58:1)
+  const basicDelay=db[classes[selected]].delay*(p[11]>now ? .58:1)
   $('cadence').hidden=(!locked&&now>basicAt+.28)||phase!=='fight'||p[4]<=0
   $('cadence').firstElementChild.style.width=Math.min(100,Math.max(0,(1-(basicAt-now)/basicDelay)*100))+'%'
   const banner=$('banner')
   banner.hidden=phase!=='ready'&&p[4]>0
-  banner.textContent=phase==='ready'?'En guardia  ·  '+sec:'Volvés en '+Math.max(1,Math.ceil(p[7]-now))+' s'
+  banner.textContent=phase==='ready'?'En guardia  ·  '+sec:'Soltaste el botín · volvés en '+Math.max(1,Math.ceil(p[7]-now))+' s'
   for(let i=0;i<4;i++){
     const b=buttons[i],cd=p[15+i]-now
     const html='<b>'+(nextSkill===i+1?'2°':queuedSkill===i+1?'…':cd>0?cd.toFixed(1):keys[i])+'</b>'+skills[selected][i][1]
@@ -458,8 +592,24 @@ function updateUI(p,q,end,status){
 }
 async function step(dt){
   const [action,x,z]=queued.shift()||['',0,0]
-  const args=await tick(dt,action,x||0,z||0)
-  const [stage,time,end,left,right,events,areas,status,result,mine,theirs,strokes,message,pending,lock,next,buffer,goalX,goalZ,hidden,kills]=args
+  const [op,u,v]=remoteQueue.shift()||['',0,0]
+  const args=await tick(dt,action,x||0,z||0,1,paired?otherReady[0]:'',paired?otherReady[1]:0,op,u||0,v||0)
+  if(paired){
+    const second=await tick(0,'',0,0,2)
+    send('state',[second,op])
+  }
+  if(active)renderState([args,action])
+  if(paired&&args[0]==='results'){
+    send('end')
+    endPair()
+  }
+}
+function renderState([args,action]){
+  const [stage,time,end,left,right,events,areas,status,result,mine,theirs,strokes,message,pending,lock,next,buffer,goalX,goalZ,hidden,kills,boxes,exit,carried,out,bank,lost,deaths,gone]=args
+  loot=boxes?boxes.split('|').map(numbers):[]
+  portal=exit?numbers(exit):null
+  bag=numbers(carried)
+  rivalOut=gone
   concealed=hidden;enemyKills=kills
   locked=lock;queuedSkill=pending;basicAt=next;nextSkill=buffer
   if(message){noticeUntil=time+.83;noticeText=message}
@@ -482,10 +632,16 @@ async function step(dt){
     }
   }
   updateUI(p,q,end,status)
-  if(phase==='results'){
+  if(out){
+    const won=out==='won',items=numbers(bank)
+    if(won)profile.owned=[...new Set([...profile.owned,...items])]
+    profile.last={won,items,kills:p[6],lost,deaths}
+    save()
     $('finish').hidden=false;$('hud').hidden=true;$('labels').hidden=true
-    $('result').textContent=result
-    $('score').textContent='Vos  '+p[6]+'   /   '+q[6]+'  Rook'
+    $('result').textContent=won?'¡Extracción completa!':'Tiempo agotado'
+    $('score').textContent=(won?namesOf(items)||'Volviste sin botín':'Sin extraer · '+lost)+'  /  '+p[6]+' bajas · '+deaths+' caídas'
+    $('replay').disabled=false
+    $('replay').textContent='Volver al muelle'
     active=false
     for(const v of rigs){v.g.visible=false;v.mark.visible=false}
     for(const e of effects)e.el.remove()
@@ -496,7 +652,20 @@ let last=performance.now()
 async function frame(ms){
   const dt=Math.max(0,Math.min(.18,(ms-last)/1000))
   last=ms
-  if(active)await step(dt)
+  if(partner?.closed){
+    if(pairRunning){
+      endPair()
+      active=false
+      $('hud').hidden=true;$('labels').hidden=true
+      $('finish').hidden=false
+      $('result').textContent='Duelo interrumpido'
+      $('score').textContent='Se cerró la otra ventana.'
+    }
+    partner=null
+    $('versus').disabled=false
+    if(guest){$('controls').textContent='Volvé a abrir el duelo desde la primera ventana.';$('start').disabled=true}
+  }
+  if(!guest&&(active||pairRunning))await step(dt)
   draw(dt)
   requestAnimationFrame(frame)
 }
@@ -504,5 +673,6 @@ draw(0)
 const state=await LuauState.createAsync()
 ;[tick]=await state.loadstring(GAME_SOURCE,'Duel',true)()
 $('start').disabled=false
-$('start').textContent='Empezar práctica'
+$('start').textContent=guest?'Listo para el duelo':'Empezar práctica'
+$('versus').disabled=false
 requestAnimationFrame(frame)

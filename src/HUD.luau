@@ -79,8 +79,19 @@ function HUD.new(player,cmd,touch)
         panel(field,64+b[1]-b[3]/2,46+b[2]-b[4]/2,b[3],b[4],"68818A",2)
     end
     -- Draw only actors visible to this client. A concealed opponent has no pin.
+    local chestPins={}
     local function updateChart(packet,me)
         local seen={}
+        for _,v in chestPins do v.Visible=false end
+        local function pin(i,x,z,hue,size)
+            local dot=chestPins[i] or panel(field,0,0,size,size,hue,1)
+            chestPins[i]=dot
+            dot.Position=pos(64+x-size/2,46+z-size/2)
+            dot.Rotation=45;dot.Visible=true
+            dot.BackgroundColor3=col(hue)
+        end
+        for j,box in packet.loot or {} do pin(j,box.x,box.z,A.items[box.item].hue,5) end
+        if packet.portal then pin(0,packet.portal.x,packet.portal.z,"FAFFFF",9) end
         for _,a in packet.actors do
             if a.hp<=0 then continue end
             local id=a.id
@@ -157,57 +168,89 @@ function HUD.new(player,cmd,touch)
     end
     local shade=panel(root,0,0,1,1,"061625")
     shade.Size=root.Size;shade.BackgroundTransparency=0.32
-    local menu=panel(shade,0,0,630,430,navy,16)
+    local menu=panel(shade,0,0,692,524,navy,16)
     align(menu,0.5,0.5,0,0)
     local menuScale=scale(menu)
-    text(menu,24,16,400,20,"PUERTO   /   ARENA PvP     ·     01",13,green,bold)
-    text(menu,24,40,505,47,"Elegí tu clase",31,ink,black)
-    local duration=text(menu,455,45,150,32,"5 MIN   /   RONDA",13,amber,bold)
-    duration.TextXAlignment=Enum.TextXAlignment.Right
+    text(menu,25,14,480,20,"MUELLE    /    PREPARACIÓN     ·     5 MIN",12,green,bold)
+    local saved=text(menu,403,14,262,20,"",12,soft)
+    saved.TextXAlignment=Enum.TextXAlignment.Right
+    local summary=panel(menu,24,44,644,62,card,10)
+    local title=text(summary,15,5,610,27,"Tu próxima incursión",19,ink,black)
+    local haul=text(summary,15,32,615,23,"Recogé cofres y salí por el portal para guardar el botín.",13,soft)
     local chosen,token="Corsair",1
     local choices,gear={},{}
     local moveNames,descs={},{}
+    local owned={1,2}
+    local initialized=false
     local function selectStyle(b,active)
         b.BackgroundColor3=col(if active then green else card)
         b.TextColor3=col(if active then navy else ink)
     end
+    local stat=text(menu,24,116,644,22,"",14,green,bold)
     local function refresh()
+        local c=A[chosen]
+        stat.Text=chosen.."   /   "..c.weapon.."     ·     "..(c.hp+A.items[token].hp).." vida    ·    "..(c.speed+A.items[token].speed).." velocidad"
         for i,b in choices do selectStyle(b,chosen==A.classes[i]) end
-        for i,b in gear do selectStyle(b,token==i) end
-        for i,sk in A[chosen].skills do
-            moveNames[i].Text=keys[i].."    "..sk.name
+        for i,b in gear do
+            local ok=table.find(owned,i)
+            selectStyle(b,token==i)
+            local item=A.items[i]
+            b.Text=item.name.."\n"..(if ok then item.bonus else item.tier.."  ·  sin extraer")
+            if not ok then b.TextColor3=col(soft);b.BackgroundColor3=col("132431")
+            elseif token~=i and item.hue then b.TextColor3=col(item.hue) end
+        end
+        for i,sk in c.skills do
+            moveNames[i].Text=keys[i].."   "..sk.name.."   ·   "..string.format("%.2f s",sk.wind)
             descs[i].Text=sk.detail
         end
     end
     for i,name in A.classes do
-        choices[i]=button(menu,24+(i-1)*296,96,286,46,name.."   /   "..A[name].weapon,function()
+        choices[i]=button(menu,24+(i-1)*163,145,155,36,name,function()
             chosen=name;refresh()
         end)
+        choices[i].TextSize=15
+        moveNames[i]=text(menu,26,188+(i-1)*24,210,24,"",13,amber,bold)
+        descs[i]=text(menu,237,188+(i-1)*24,437,24,"",13,soft)
     end
-    for i=1,4 do
-        moveNames[i]=text(menu,27,149+(i-1)*28,183,28,"",14,amber,bold)
-        descs[i]=text(menu,206,149+(i-1)*28,404,28,"",14,soft)
-    end
-    text(menu,24,265,503,23,"ACCESORIO INICIAL",12,green,bold)
-    for i,charm in A.items do
-        gear[i]=button(menu,24+(i-1)*296,293,286,41,charm.name.."   /   "..charm.bonus,function()
-            token=i;refresh()
+    text(menu,24,292,635,22,"INVENTARIO    /    EQUIPÁ UN ACCESORIO     ·     TU EQUIPO QUEDA PROTEGIDO",12,green,bold)
+    for i in A.items do
+        gear[i]=button(menu,24+((i-1)%3)*217,320+math.floor((i-1)/3)*53,210,47,"",function()
+            if table.find(owned,i) then token=i;refresh() end
         end)
-        gear[i].TextSize=14
+        gear[i].TextSize=13
     end
-    local enter=button(menu,24,349,582,49,"Entrar al puerto",function()
+    local enter=button(menu,24,434,644,46,"Entrar al puerto",function()
+        if self.packet and (self.packet.wait or self.packet.loading) then return end
         cmd:FireServer("join",chosen,token)
         self.open=false
     end)
     enter.BackgroundColor3=col(amber);enter.TextColor3=col(navy)
-    local foot=center(text(menu,8,400,614,24,"Con un jugador practicás contra Rook. Con dos empieza el PvP.",12,soft))
+    local foot=center(text(menu,8,486,676,24,"",12,soft))
     refresh()
+    local cargo=panel(hud,0,0,197,88,navy,10)
+    local cargoScale=scale(cargo)
+    local bagText=text(cargo,10,5,178,18,"",12,amber,bold)
+    local cargoText=text(cargo,10,23,178,20,"",12,ink)
+    local gate=button(cargo,8,47,181,33,"F1   /   Abrir portal",function() self:portal() end)
+    gate.TextColor3=col(green);gate.TextSize=13
+    function self:portal()
+        if not self.live then return end
+        self.armed=nil
+        local portal=self.packet.portal
+        if portal then cmd:FireServer("go",portal.x,portal.z)
+        elseif self.packet.sandbox then cmd:FireServer("portal") end
+    end
+    local castBar=panel(strip,72,-43,357,8,"102739",3)
+    local castFill=panel(castBar,0,0,1,8,amber,3)
+    castBar.Visible=false
     local function resize()
         local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y
         topScale.Scale=math.clamp(math.min((w-14)/596,h/420),0.35,1.17)
         chartScale.Scale=math.clamp(math.min(w/950,h/610),0.56,1.1)
         align(chart,1,0,-10,if w>1060 then 10 else math.floor(69*topScale.Scale)+17)
-        menuScale.Scale=math.clamp(math.min((w-16)/630,(h-18)/430),0.36,1.25)
+        menuScale.Scale=math.clamp(math.min((w-16)/692,(h-18)/524),0.36,1.25)
+        cargoScale.Scale=math.clamp(math.min(w/940,h/600),0.60,1)
+        align(cargo,0,0,10,if w>1100 then 10 else math.floor(69*topScale.Scale)+17)
         bannerScale.Scale=math.min(1,math.max(0.45,(w-16)/385))
         local s=math.clamp(math.min((w-16)/501,h/365),0.43,1.12)
         stripScale.Scale=s
@@ -224,12 +267,12 @@ function HUD.new(player,cmd,touch)
         msg=s;msgEnd=os.clock()+0.82
     end
     function self:menu() return shade.Visible end
-    function self:choose(i)
+    function self:choose(i,aid)
         if not self.live then return end
         if self.armed==i then self.armed=nil;return end
         local sk=A[self.me.class].skills[i]
         self.armed=nil
-        if not sk.range then cmd:FireServer("skill",i);return end
+        if not sk.range and not (aid and sk.aid) then cmd:FireServer("skill",i);return end
         local left=(self.packet.cd[i] or 0)-self.time
         if left>(if sk.ground then 0 else 0.25) then self:notify(sk.name.." · recarga "..string.format("%.1f s",left))
         elseif self.me.stun>self.time+0.25 then self:notify("Aturdido")
@@ -249,15 +292,28 @@ function HUD.new(player,cmd,touch)
     function self:update(packet,me,enemy,now)
         local phase=packet.phase
         if phase~="results" then self.open=false end
-        shade.Visible=me==nil or self.open
+        shade.Visible=me==nil or self.open or packet.docked==true
         hud.Visible=not shade.Visible
         self.live=hud.Visible and me.hp>0 and phase=="fight"
         self.me,self.packet,self.time=me,packet,now
         if not self.live then self.armed=nil end
         if shade.Visible then
-            enter.Text=if me then "Confirmar para la próxima ronda" else "Entrar al puerto"
-            if me then foot.Text="Nueva ronda en "..math.max(0,math.ceil(packet.finish-now)).." s"
-            else foot.Text="A solas practicás contra Rook. Con dos jugadores empieza el PvP." end
+            local profile=packet.profile
+            if profile and not packet.loading then
+                owned=profile.owned
+                if not initialized then token,chosen=profile.item,profile.class;initialized=true end
+                local last=profile.last
+                if last then
+                    title.Text=(if last.won then "Extracción completa" else "Tiempo agotado").."    ·    "..last.kills.." bajas    /    "..last.deaths.." caídas"
+                    local names={}
+                    for _,id in last.items do table.insert(names,A.items[id].name) end
+                    haul.Text=if not last.won then "Botín perdido al cierre  ·  "..last.lost elseif #names>0 then table.concat(names,"  ·  ") else "Volviste sin botín."
+                end
+                refresh()
+            end
+            saved.Text=packet.storage or ""
+            enter.Text=if packet.loading then "Cargando inventario…" elseif packet.wait then "Esperando al resto  ·  "..math.max(0,math.ceil(packet.finish-now)).." s" else "Entrar al puerto"
+            foot.Text="A solas practicás contra Rook. Con dos jugadores empieza el PvP."
             return
         end
         local function health(idx,a)
@@ -272,6 +328,15 @@ function HUD.new(player,cmd,touch)
         meter.Visible=(enemy~=nil or (packet.attack or 0)+0.28>now) and self.live
         fill.Size=UDim2.fromScale(math.clamp(1-((packet.attack or 0)-now)/period,0,1),1)
         updateChart(packet,me)
+        local bag=packet.bag or {}
+        bagText.Text="BOTÍN   /   "..#bag
+        cargoText.Text=if #bag>0 then A.items[bag[#bag]].name else "Acercate a un cofre"
+        gate.Text=if packet.portal then "Ir al portal" elseif packet.sandbox then "F1   /   Abrir portal" else "Portal en el último minuto"
+        castBar.Visible=self.live and (me.wind~=nil or me.extract~=nil)
+        if castBar.Visible then
+            local k=if me.wind then (now-me.wind.start)/(me.wind.finish-me.wind.start) else 1-(me.extract-now)/A.channel
+            castFill.Size=UDim2.fromScale(math.clamp(k,0,1),1)
+        end
         local sec=math.max(0,math.ceil(packet.finish-now))
         clock.Text=string.format("%02d:%02d",math.floor(sec/60),sec%60)
         mode.Text=if packet.practice then "PRÁCTICA" else "PvP   /   "..#packet.ranking
@@ -288,13 +353,13 @@ function HUD.new(player,cmd,touch)
         banner.Size=pos(385,if switch.Visible then 130 else 82)
         if phase=="ready" then
             headline.Text="En guardia   ·   "..sec
-            note.Text="Gana quien consiga más bajas en cinco minutos."
+            note.Text="Recogé cofres y extraé el botín antes del cierre."
         elseif phase=="results" then
             headline.Text=packet.result
             note.Text=me.kills.." bajas   /   "..me.deaths.." caídas     ·     Revancha en "..sec.." s"
         elseif me.hp<=0 then
             headline.Text="Volvés en "..math.max(0,math.ceil(me.dead-now)).." s"
-            note.Text="Conservás tu equipo."
+            note.Text="Soltaste el botín. Conservás tu equipo."
         end
         me.pending=packet.pending;me.buffer=packet.buffer;me.follow=packet.follow
         local state=A.status(me,enemy,now)
@@ -305,6 +370,10 @@ function HUD.new(player,cmd,touch)
             help.Text=if info then info.." · máximo "..sk.range.." studs" else "Fuego · elegí el piso · alcance "..sk.range.." · radio "..sk.radius
             if info then help.TextColor3=col(red) end
         elseif self.armed then help.Text=A[me.class].skills[self.armed].name.." · elegí al rival"
+        elseif me.wind or me.extract then help.Text=state;help.TextColor3=col(amber)
+        elseif (me.interrupted or 0)>now then help.Text=state;help.TextColor3=col(red)
+        elseif (me.missed or 0)>now then help.Text="Fuera de alcance o cobertura"
+        elseif (packet.found or 0)>now and #bag>0 then help.Text="Recogiste "..A.items[bag[#bag]].name
         elseif enemy and self.hitAt and now-self.hitAt<0.22 then help.Text="¡Golpe!"
         elseif os.clock()<msgEnd then help.Text=msg
         elseif me.stun>now or me.mute>now or me.hide>now or me.pending then help.Text=state

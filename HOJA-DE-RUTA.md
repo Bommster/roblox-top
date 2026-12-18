@@ -1,4 +1,4 @@
-# Roblox TOP · Hoja de ruta del prototipo 0.1
+# Roblox TOP · Hoja de ruta del prototipo 0.5
 
 17 de diciembre de 2026 · Nombre de carpeta provisional. El título comercial queda pendiente.
 
@@ -15,7 +15,7 @@
 | 6. Partida | Rondas de cinco minutos, marcador, desenlace y revancha. Rival de práctica al probar a solas. | Jugar dos rondas seguidas y pasar de práctica a PvP sin reiniciar. |
 | 7. Verificación | Compilar, validar scripts y reglas, comprobar el archivo final y documentar pruebas en Studio. | Distinguir pruebas automáticas de las pruebas manuales pendientes. |
 
-## Decisiones para esta prueba
+## Decisiones de la primera prueba (0.1)
 
 - Preparar un escenario propio, con nombres de clases en inglés. No usar archivos ni elementos gráficos de otro juego.
 - Usar reaparición rápida y victorias por eliminaciones para maximizar los encuentros por ronda. Este formato se limita al prototipo de combate.
@@ -44,6 +44,14 @@ Se generaron el lugar editable de Roblox y la práctica local. Pasaron las prueb
 - Rook usa sigilo al acercarse. Se verificaron el lanzamiento a ciegas en la práctica y la sincronización entre dos clientes simulados. [Ver la jugada](docs/Fire-Flask-0.4.mp4).
 - El prototipo local está listo para probar un duelo en Studio. Alternar las clases y comprobar si el Gunslinger puede anticipar por dónde viene el Corsair y si este tiene tiempo de esquivar o cambiar de rumbo.
 
-## Siguiente prueba de diseño
+## Versión 0.5 · Muelle, partidas y extracción
 
-Una vez validado el duelo, probar una ronda con una salida que abre en el último minuto. El arma inicial queda protegida y el jugador decide si arriesga el botín peleando o lo asegura al salir. Comparar con una segunda variante que conserva el equipo al morir. Medir cuántos vuelven a jugar y si la diferencia de equipo hace que abandonen los nuevos antes de elegir las reglas definitivas.
+- Las 16 habilidades tienen animación previa, barra de casteo y una ventana en la que el rival puede atacar. El efecto se aplica al terminar. Un control durante la preparación puede evitarlo.
+- Se agregaron Stormcaller y Tidekeeper. La práctica incluye un duelo local en dos ventanas para probar las cuatro clases.
+- Los cinco cofres y el portal aparecen en el mapa. F1 adelanta el portal en la práctica y en Studio. Se pierde la mochila al morir. El accesorio equipado se conserva.
+- El muelle permite revisar la última salida y preparar la siguiente. La práctica persiste en el navegador. El código de Roblox usa DataStore y muestra si el guardado se limita a la sesión.
+- Se verificaron combate, servidor con clientes simulados, fallos de almacenamiento simulado, reconexión, eventos del lugar compilado, práctica local y duelo entre dos ventanas de Chrome. [Ver demostración](docs/Muelle-0.5.mp4).
+
+## Próxima prueba
+
+Probar con dos personas en Studio, alternando clases. Verificar tiempos con latencia, lectura de casteos, ventanas de interrupción y extracción bajo presión. Revisar la interfaz en un teléfono real y el guardado en una experiencia de prueba aislada. El comercio y las ventas quedan fuera de esta versión.

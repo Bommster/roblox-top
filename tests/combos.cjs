@@ -70,7 +70,8 @@ async function run(){
          assert.equal(await page.locator('#tag0').isVisible(),false)
          assert.equal(data[4],0)
        }
-       if(j===84){
+       if(j===84){assert(data[0].includes("preparando"));assert.equal(data[3],"Sigilo");assert.equal(data[4],0)}
+       if(j===98){
          assert.equal(data[1],'¡Sigilo revelado!')
          assert.equal(data[3],'182 / 190')
          assert.equal(data[4],1)
@@ -80,7 +81,7 @@ async function run(){
        if(capture&&j<143)await page.screenshot({path:path.join(out,String(frame++).padStart(4,'0')+'.jpg'),type:'jpeg',quality:92})
      }
      assert.deepEqual(errors,[])
-     console.log('PASS invalid click, hidden Rook, blind cast and instant reveal')
+     console.log('PASS invalid click, hidden Rook, blind cast and reveal on release')
      await page.close()
      continue
    }
@@ -89,33 +90,34 @@ async function run(){
    for(let j=0;j<12;j++)await step(.155)
    const seen=new Set()
    const label=gun?'gun':'blade'
-   const keys=gun?{0:'q',35:'e',69:'r',98:'f'}:{2:'f',12:'q',41:'e',65:'r'}
-   const clicks=gun?[6,16,41,51,76,86,120,152]:[29,49,73]
-   const retreat=gun?[20,55,91,125,157]:[]
+   const keys=gun?{0:'q',35:'e',69:'r',108:'f'}:{2:'f',12:'q',41:'e',65:'r'}
+   const clicks=gun?[6,23,41,59,76,104]:[29,49,73]
+   const retreat=gun?[27,63,106]:[]
    let hits=0,confirmed=0,stopped=0
    for(let j=0;j<177;j++){
      if(retreat.includes(j))await floor(258,j<90?349:470)
-     if(gun&&j===99)await page.mouse.move(1010,330)
-     if(gun&&j===100)await floor(1010,330)
-     if(gun&&j===102)await page.mouse.move(650,300)
-     if(gun&&j===106)await floor(650,300)
+     if(gun&&j===109)await page.mouse.move(1010,330)
+     if(gun&&j===110)await floor(1010,330)
+     if(gun&&j===112)await page.mouse.move(650,300)
+     if(gun&&j===116)await floor(650,300)
      if(clicks.includes(j))await target(true)
      if(clicks.some(i=>j>=i-5&&j<i))await target(false)
      const data=await step(1/30,keys[j])
      if(data[1]==='¡Sigilo revelado!')seen.add('Fire Flask')
      else if(data[1]&&!['Rook entró en sigilo','Fuera de alcance'].includes(data[1]))seen.add(data[1])
-     if(gun&&j===100)assert(data[0].includes('Fuera de alcance')&&data[4]===3)
-     if(gun&&j===104)assert.equal(data[3],'Sigilo')
-     if(gun&&j===106)assert(data[1]==='¡Sigilo revelado!'&&data[4]===4&&data[3]==='92 / 190')
+     if(gun&&j===110)assert(data[0].includes('Fuera de alcance')&&data[4]===3)
+     if(gun&&j===116)assert(data[0].includes('preparando')&&data[4]===3)
+     if(gun&&j===125)assert(data[0].includes('interrumpido'))
+     if(gun&&j===152)assert.equal(data[4],3,'interrupted flask consumed cooldown')
      if(clicks.includes(j)||retreat.includes(j)||keys[j]||j%30===0)console.log(label,j,...data)
      if(data[0].includes('¡Golpe!'))hits++
      if(gun&&retreat.includes(j)){
        assert(!data[0].includes('activos'))
        if(data[0].includes('sin ataque'))stopped++
      }
-     if(gun&&[16,51,86,120,152].includes(j)&&/Golpe|activos/.test(data[0]))confirmed++
-     if(gun&&j===6)assert.equal(parseInt(data[3]),180)
-     if(gun&&j===14)assert.equal(parseInt(data[3]),180,'spell enabled unexpected basics')
+     if(gun&&[23,59,104].includes(j)&&/Golpe|activos/.test(data[0]))confirmed++
+     if(gun&&j===6)assert.equal(parseInt(data[3]),190)
+     if(gun&&j===21)assert.equal(parseInt(data[3]),180,'spell enabled unexpected basics')
      if(gun&&j===30)assert.equal(parseInt(data[3]),166,'floor click did not cancel')
      if(gun&&j===35)assert.equal(data[4],1,'arming should not spend cooldown')
      if(!gun&&j===27)assert(data[0].includes('Sigilo'))
@@ -124,7 +126,7 @@ async function run(){
    }
    assert(hits>0,'no basic hit visible')
    if(gun)assert(confirmed>=3&&stopped>=3,'failed shoot and move sequence')
-   const names=gun?['Chain Shot','Powder Seal','Deadeye','Fire Flask']:['Flurry','Mist Veil','Cross Rush','Gale Cut']
+   const names=gun?['Chain Shot','Powder Seal','Deadeye']:['Flurry','Mist Veil','Cross Rush','Gale Cut']
    assert.deepEqual([...seen],names)
    console.log('PASS',label,...seen)
    assert.deepEqual(errors,[])

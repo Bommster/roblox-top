@@ -64,6 +64,50 @@ h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-h
 #pointer[data-mode="cast"][data-ground="yes"][data-valid="no"] .cast circle{stroke:#ff7357}
 #pointer[data-ground="yes"][data-valid="no"] span{color:#ff9a78}
 #pointer[data-ground="yes"] span{min-width:88px;text-align:center}
+#menu{padding:2vw 4vw;background:linear-gradient(90deg,#031927c2,#03192726);justify-content:flex-start}
+#menu .sheet{width:min(640px,96vw);padding:22px 25px;box-shadow:0 25px 60px #08182788;border:1px solid #88d2cb59;scrollbar-width:thin;scrollbar-color:#4c747d #0f2536}
+#menu h1{font-size:31px;margin:7px 0 12px}
+#menu header,#gearHeader,#lineStats,.loadout{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#save,#statsLine,#gearHeader small{font-size:12px;color:#b4cfd9}
+#receipt{padding:9px 13px;border-left:3px solid #ffc571;background:#203646;border-radius:3px 9px 9px 3px;margin:7px 0 14px;font-size:13px;color:#d3e5e3}
+#receipt b{display:block;color:#ffcf85;margin-bottom:3px}
+#classes,#items{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px}
+#classes button{padding:10px 2px;font-size:14px}
+#classes small{font-size:11px}
+#description{grid-template-columns:1fr 1fr;gap:8px 15px;margin:12px 0 17px}
+#description div{display:grid;grid-template-columns:auto 1fr auto;gap:2px 7px;align-content:start}
+#description small{grid-column:2/-1;font-weight:400;color:#bdd1db;line-height:1.26;font-size:11.5px}
+#description em{font:600 11px Consolas;color:#ffcf8c}
+#items{grid-template-columns:repeat(3,1fr);margin-bottom:15px}
+#items button{padding:9px 4px 9px 11px;font-size:13px;text-align:left;display:flex;align-items:center;gap:10px;line-height:1.15}
+#items button:disabled{cursor:default;background:#142838;color:#9bb1bc}
+#items button small{font-size:11px}
+#items i{display:block;width:13px;height:17px;flex:none;border:2px solid #ffffff9c;background:linear-gradient(135deg,var(--jewel),#183246);transform:rotate(45deg);border-radius:45% 2px}
+#items button:disabled i{opacity:.55}
+#start,#versus{font-size:15px;padding:13px 5px}
+#start{flex:1.55}
+#versus{border:1px solid #539389;color:#98f4dd}
+#controls{margin:10px 0 0;color:#c2d3dd;font-size:12px}
+#cargo{position:absolute;top:14px;left:14px;padding:11px 13px;border-radius:12px;background:#0b1c2af2;pointer-events:auto;min-width:158px;max-width:200px}
+#cargoLabel{font-size:11px;letter-spacing:.1em;color:#ffd07a;font-weight:bold}
+#cargoText{font-size:12px;margin:4px 0 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#portal{font-size:13px;color:#76ebd0;width:100%;padding:8px 10px}
+#castbar{position:absolute;left:50%;bottom:134px;transform:translateX(-50%);width:230px;height:6px;background:#122538;border:1px solid #163248;border-radius:8px;overflow:hidden}
+#castbar div{background:#ffca5f;height:100%}
+#hint[data-state=cast]{color:#ffe4a7}
+#finish .sheet{background:#0c2130}
+@media(max-width:1090px){#cargo{top:105px;left:7px}}
+@media(max-width:675px),(max-height:540px){
+#menu{padding:2vw;justify-content:center}#menu .sheet{padding:13px 14px}
+#cargo{top:76px;left:5px;min-width:112px;max-width:133px;padding:6px 7px}#cargoText{font-size:10px;margin:2px 0 5px}#portal{font-size:11px;padding:6px}
+#castbar{bottom:99px;width:178px}#menu h1{font-size:24px}#menu .eyebrow{font-size:10px}
+#save,#gearHeader small{font-size:10px}#items button{font-size:12px;padding:7px;gap:7px}
+#classes button{font-size:12px}#classes small{font-size:10px}}
+@media(max-width:520px){
+#items{grid-template-columns:repeat(2,1fr)}#description{column-gap:7px}#description div{font-size:11px;gap:3px}
+#description small{grid-column:1/-1;font-size:11px}#description em{font-size:10px}#classes small{display:none}
+#menu header,.loadout{flex-wrap:wrap}#start,#versus{font-size:12px}#menu .sheet{max-height:94dvh}
+#notice{font-size:12px;padding:6px 16px}}
 </style>
 <body>
 <div id="labels"><div class="tag" id="tag1"></div><div class="tag" id="tag0"></div></div>
@@ -79,23 +123,26 @@ h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-h
 <span></span></div>
 <section id="menu">
 <div class="sheet">
-<div class="eyebrow">✦ &nbsp; PRÁCTICA LOCAL &nbsp; / &nbsp; 5 MIN</div>
-<h1>Duelo en el puerto</h1>
-<p>Enfrentate a Rook. Cada eliminación suma un punto. Elegí tus armas y un accesorio para la ronda.</p>
-<div class="row" id="classes"><button class="on">Corsair<small>Twin Sabers</small></button><button>Gunslinger<small>Flintlock</small></button></div>
+<header><div class="eyebrow" id="mode">◆ &nbsp; MUELLE &nbsp; / &nbsp; 5 MIN</div><span id="save"></span></header>
+<div id="lineStats"><h1>Prepará tu salida</h1><span id="statsLine"></span></div>
+<div id="receipt"><b>Primera incursión</b>Acercate a los cofres y salí por el portal para conservar el botín.</div>
+<div class="eyebrow">CLASE &nbsp; / &nbsp; HABILIDADES</div>
+<div class="row" id="classes"></div>
 <div id="description"></div>
-<div class="eyebrow">ACCESORIO INICIAL</div>
-<div class="row" id="items"><button class="on">Iron Charm<small>+25 de vida</small></button><button>Wind Charm<small>+2 de velocidad</small></button></div>
-<button id="start" disabled>Preparando el puerto…</button>
-<p id="controls">Clic en el piso para correr · Clic en el rival para atacar<br>Q E R F + clic para apuntar · X para detenerte</p>
+<div id="gearHeader"><div class="eyebrow">INVENTARIO</div><small>Equipá 1 accesorio · queda protegido</small></div>
+<div class="row" id="items"></div>
+<div class="loadout"><button id="start" disabled>Preparando el puerto…</button><button id="versus" disabled>1v1 en dos ventanas</button></div>
+<p id="controls">Clic en el piso para correr · Clic en el rival para atacar · X para cancelar</p>
 </div>
 </section>
 <section id="hud" hidden>
+<div id="cargo"><div id="cargoLabel"></div><div id="cargoText"></div><button id="portal">F1 · Abrir portal</button></div>
+<div id="castbar" hidden><div></div></div>
 <canvas id="chart" width="272" height="192" aria-label="Mapa del puerto"></canvas>
-<div id="stats"><div><b>Vos</b><span id="hp"></span><div class="meter"><div id="life"></div></div><small id="me"></small></div><div id="timer">05:00</div><div><b>Rook</b><span id="botHp"></span><div class="meter"><div id="botLife"></div></div><small id="bot"></small></div></div>
+<div id="stats"><div><b>Vos</b><span id="hp"></span><div class="meter"><div id="life"></div></div><small id="me"></small></div><div id="timer">05:00</div><div><b id="opponent">Rook</b><span id="botHp"></span><div class="meter"><div id="botLife"></div></div><small id="bot"></small></div></div>
 <div id="banner"></div><div id="notice" hidden></div><div id="cadence"><div></div></div><div id="hint"></div>
 <div id="skills"><button></button><button></button><button></button><button></button><button id="stop"><b>X</b>Detener</button></div>
 </section>
-<section id="finish" hidden><div class="sheet"><div class="eyebrow">FIN DE LA RONDA</div><h1 id="result"></h1><p id="score"></p><button id="replay">Volver a elegir clase</button></div></section>
+<section id="finish" hidden><div class="sheet"><div class="eyebrow">FIN DE LA RONDA</div><h1 id="result"></h1><p id="score"></p><button id="replay">Volver al muelle</button></div></section>
 <!--SCRIPT-->
 </body></html>
