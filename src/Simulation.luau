@@ -58,9 +58,9 @@ function Sim.new()
     return setmetatable({people={},phase="waiting",time=0,untilTime=0,round=0,
         events={},zones={},result="",practice=false},Sim)
 end
-function Sim:emit(kind,a,b,n)
+function Sim:emit(kind,a,b,n,point)
     table.insert(self.events,{kind=kind,actor=a.id,other=if b then b.id else a.id,n=n or 0,
-        x=a.x,z=a.z,u=if b then b.x else a.x,v=if b then b.z else a.z})
+        x=a.x,z=a.z,u=(point or b or a).x,v=(point or b or a).z})
 end
 function Sim:spawn(p)
     local best,space=A.spawns[1],-1
@@ -187,10 +187,44 @@ function Sim:hit(p,q,dmg)
         dropTarget(self.people,q.id)
     end
 end
+-- Fire is an area test, independent of target selection or enemy visibility.
+local flask=A.Gunslinger.skills[4]
+function Sim:firePulse(area,owner,damage)
+    local t=self.time
+    for _,victim in self.people do
+        if victim==owner or victim.hp<=0 or victim.safe>t then continue end
+        if not damage and victim.hide<=t then continue end
+        if dist(victim,area)>flask.radius or not A.sight(area.x,area.z,victim.x,victim.z) then continue end
+        if victim.hide>t then
+            victim.hide=0
+            self:emit("reveal",owner,victim)
+        end
+        if damage then self:hit(owner,victim,damage) end
+    end
+end
+function Sim:throwFlask(p,x,z)
+    local t=self.time
+    if p.class~="Gunslinger" then return false,"Clase incorrecta" end
+    if self.phase~="fight" then return false,"Esperá el inicio de la ronda" end
+    if p.stun>t then return false,"Aturdido" end
+    if p.mute>t then return false,"Silencio" end
+    if p.cd[4]>t then return false,"Fire Flask · recarga "..string.format("%.1f s",p.cd[4]-t) end
+    if p.cast>t then return false,"Terminá el ataque anterior" end
+    local ok,reason=A.flaskSpot(p.x,p.z,x,z)
+    if not ok then return false,reason end
+    local zone={x=x,z=z,owner=p.id,radius=flask.radius,nextTick=t+flask.interval,expiry=t+flask.duration,remaining=flask.duration/flask.interval}
+    if A.dist(x-p.x,z-p.z)>0.001 then p.fx,p.fz=x-p.x,z-p.z end
+    p.cd[4],p.cast,p.safe=t+flask.time,t+0.24,0
+    table.insert(self.zones,zone)
+    self:emit("skill",p,nil,4,zone)
+    self:firePulse(zone,p,flask.damage)
+    return true,flask.name
+end
 function Sim:skill(p,i,q)
     local t=self.time
     if self.phase~="fight" or p.hp<=0 or p.stun>t or p.mute>t or p.cast>t or p.cd[i]>t then return false end
     local skill=A[p.class].skills[i]
+    if skill.ground then return false end
     if skill.range then
         if not self:visible(p,q) or q.safe>t or dist(p,q)>skill.range or not A.sight(p.x,p.z,q.x,q.z) then return false end
         p.fx,p.fz=q.x-p.x,q.z-p.z
@@ -211,8 +245,6 @@ function Sim:skill(p,i,q)
         elseif i==4 then p.rage=t+4 end
     elseif i==1 then q.slow=t+2
     elseif i==2 then q.mute=t+1.6
-    elseif i==4 then
-        table.insert(self.zones,{x=q.x,z=q.z,owner=p.id,nextTick=t+0.5,expiry=t+3.05})
     end
     if skill.damage then
         local bonus=if p.class=="Corsair" and i==3 and p.rage>t then 9 else 0
@@ -224,6 +256,7 @@ end
 function Sim:request(p,i,id)
     local t=self.time
     local sk=A[p.class].skills[i]
+    if sk.ground then return false,"Fire Flask necesita un punto en el piso" end
     if self.phase~="fight" then return false,"Esperá el inicio de la ronda" end
     if p.stun>t+0.25 then return false,"Aturdido · "..string.format("%.1f s",p.stun-t) end
     if p.mute>t+0.25 then return false,"Silencio · "..string.format("%.1f s",p.mute-t) end
@@ -291,7 +324,8 @@ end
 function Sim:command(id,op,x,z)
     local p=self.people[id]
     if not p or p.hp==0 or self.phase=="results" then return end
-    if op=="go" and bounded(x) and bounded(z) then
+    if op=="flask" then return self:throwFlask(p,x,z)
+    elseif op=="go" and bounded(x) and bounded(z) then
         cancel(p)
         x,z=A.destination(x,z,p.x,p.z)
         if A.clear(x,z,A.radius) then p.path=path(p,{x=x,z=z}) end
@@ -326,6 +360,10 @@ function Sim:think(p)
         p.dx,p.dz=(p.x-q.x)/m*0.58,(p.z-q.z)/m*0.58
     end
     if close then
+        -- Practice the counter in solo play. Approach while hidden, without
+        -- swinging or casting a second attack that would reveal the bot early.
+        if p.hide>t then return end
+        if d<17 and d>6 and p.cd[1]<=t and self:skill(p,1) then return end
         if d<7 then
             if not self:skill(p,2,q) then self:skill(p,4) end
         elseif d<20 then self:skill(p,3,q) end
@@ -404,14 +442,17 @@ function Sim:step(dt)
     for i=#self.zones,1,-1 do
         local area=self.zones[i]
         local owner=self.people[area.owner]
-        if not owner or t>area.expiry then table.remove(self.zones,i)
-        elseif t>=area.nextTick then
-            area.nextTick+=0.5
-            for _,p in self.people do
-                if dist(p,area)<=6 and A.sight(p.x,p.z,area.x,area.z) then self:hit(owner,p,6) end
-            end
+        if not owner then table.remove(self.zones,i);continue end
+        local burn=area.remaining>0 and t+1e-7>=area.nextTick
+        if burn then
+            area.nextTick+=flask.interval
+            area.remaining-=1
         end
+        self:firePulse(area,owner,if burn then flask.burn else nil)
+        if t+1e-7>=area.expiry then table.remove(self.zones,i) end
     end
     for _,p in self.people do self:advance(p,dt) end
+    -- Also catch entry and stealth on the same simulation tick, between burns.
+    for _,zone in self.zones do self:firePulse(zone,self.people[zone.owner],nil) end
 end
 return Sim

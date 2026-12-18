@@ -138,6 +138,9 @@ function HUD.new(player,cmd,touch)
         local guard=panel(stroke,-4,23,14,4,red,2)
         guard.Name="Guard"
     end
+    function self:ground()
+        return self.armed and self.me and A[self.me.class].skills[self.armed].ground
+    end
     function self:pointer(pt,over)
         local show=pt~=nil and (over or self.armed~=nil)
         pointer.Visible=show
@@ -145,10 +148,10 @@ function HUD.new(player,cmd,touch)
         pointer.Position=pos(pt.X-18,pt.Y-18)
         local aim=self.armed~=nil
         for _,bar in cross do
-            bar.BackgroundColor3=col(if aim then amber else ink)
+            bar.BackgroundColor3=col(if self:ground() and self.fireReason then red elseif aim then amber else ink)
             bar.Parent.Guard.Visible=not aim
         end
-        hint.TextColor3=col(if aim then amber else red)
+        hint.TextColor3=col(if self:ground() and self.fireReason then red elseif aim then amber else red)
         hint.Text=if aim then A[self.me.class].skills[self.armed].name else (if self.packet.target and self.packet.target~=-1 then "Atacando" else "Atacar")
         return true
     end
@@ -228,7 +231,7 @@ function HUD.new(player,cmd,touch)
         self.armed=nil
         if not sk.range then cmd:FireServer("skill",i);return end
         local left=(self.packet.cd[i] or 0)-self.time
-        if left>0.25 then self:notify(sk.name.." · recarga "..string.format("%.1f s",left))
+        if left>(if sk.ground then 0 else 0.25) then self:notify(sk.name.." · recarga "..string.format("%.1f s",left))
         elseif self.me.stun>self.time+0.25 then self:notify("Aturdido")
         elseif self.me.mute>self.time+0.25 then self:notify("Silencio")
         else self.armed=i;msgEnd=0 end
@@ -296,10 +299,17 @@ function HUD.new(player,cmd,touch)
         me.pending=packet.pending;me.buffer=packet.buffer;me.follow=packet.follow
         local state=A.status(me,enemy,now)
         help.TextColor3=col(if self.armed then amber elseif enemy then red else green)
-        if self.armed then help.Text=A[me.class].skills[self.armed].name.." · elegí al rival"
+        if self:ground() then
+            local sk=A[me.class].skills[4]
+            local info=if touch and os.clock()<msgEnd then msg else self.fireReason
+            help.Text=if info then info.." · máximo "..sk.range.." studs" else "Fuego · elegí el piso · alcance "..sk.range.." · radio "..sk.radius
+            if info then help.TextColor3=col(red) end
+        elseif self.armed then help.Text=A[me.class].skills[self.armed].name.." · elegí al rival"
         elseif enemy and self.hitAt and now-self.hitAt<0.22 then help.Text="¡Golpe!"
         elseif os.clock()<msgEnd then help.Text=msg
         elseif me.stun>now or me.mute>now or me.hide>now or me.pending then help.Text=state
+        elseif packet.practice and me.class=="Gunslinger" and #packet.actors==1 and #packet.ranking>1 then
+            help.Text=if (packet.cd[4] or 0)>now then "Rook en sigilo" else "Rook en sigilo · F y tocá el piso para revelarlo"
         elseif not enemy then
             help.Text=if me.moving then state elseif touch then "Tocá el piso para correr o al rival para atacar" else "Clic en el piso para correr   /   Clic en el rival para atacar"
         else

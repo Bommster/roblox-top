@@ -38,6 +38,12 @@ Se generaron el lugar editable de Roblox y la práctica local. Pasaron las prueb
 - Cada habilidad ofensiva necesita que el jugador haga clic sobre su objetivo. El sigilo y la furia de Corsair se activan en el propio personaje.
 - Se verificaron el ciclo de atacar y correr, la cancelación, la pérdida de sigilo, los objetivos múltiples y el control por mouse y tacto simulado. Queda pendiente validar el comportamiento con latencia real en Studio.
 
+## Versión 0.4 · Fuego contra sigilo
+
+- Gunslinger puede apuntar Fire Flask al piso, incluso sin enemigos visibles. El centro tiene un alcance de 26 studs y el fuego revela durante 3 segundos en un radio de 6. Un clic inválido permite volver a apuntar sin gastar la habilidad.
+- Rook usa sigilo al acercarse. Se verificaron el lanzamiento a ciegas en la práctica y la sincronización entre dos clientes simulados. [Ver la jugada](docs/Fire-Flask-0.4.mp4).
+- El prototipo local está listo para probar un duelo en Studio. Alternar las clases y comprobar si el Gunslinger puede anticipar por dónde viene el Corsair y si este tiene tiempo de esquivar o cambiar de rumbo.
+
 ## Siguiente prueba de diseño
 
 Una vez validado el duelo, probar una ronda con una salida que abre en el último minuto. El arma inicial queda protegida y el jugador decide si arriesga el botín peleando o lo asegura al salir. Comparar con una segunda variante que conserva el equipo al morir. Medir cuántos vuelven a jugar y si la diferencia de equipo hace que abandonen los nuevos antes de elegir las reglas definitivas.

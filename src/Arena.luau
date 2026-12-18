@@ -31,7 +31,8 @@ local A = {
             {name="Chain Shot",label="Frenar",time=8,range=31,damage=10,detail="Reduce el movimiento un 48 % por 2 s."},
             {name="Powder Seal",label="Silencio",time=11,range=26,damage=9,detail="Silencia y debilita los básicos durante 1,6 s."},
             {name="Deadeye",label="Precisión",time=6,range=36,damage=29,detail="Disparo potente de largo alcance."},
-            {name="Fire Flask",label="Fuego",time=12,range=26,damage=8,detail="Deja fuego en el suelo por 3 s. Salí del círculo."},
+            {name="Fire Flask",label="Fuego",ground=true,time=12,range=26,radius=6,duration=3,
+                damage=8,burn=6,interval=0.5,detail="Al piso. Revela en radio 6 durante 3 s. Alcance 26."},
         }
     }
 }
@@ -43,6 +44,14 @@ function A.clear(x,z,r)
     for _,b in A.cover do
         if math.abs(x-b[1])<b[3]/2+r and math.abs(z-b[2])<b[4]/2+r then return false end
     end
+    return true
+end
+-- Measure the landing point, not the outer rim. A throw never orders a walk.
+function A.flaskSpot(px,pz,x,z)
+    local spell=A.Gunslinger.skills[4]
+    if type(x)~="number" or type(z)~="number" or x~=x or z~=z then return false,"Posición inválida" end
+    if A.dist(px-x,pz-z)>spell.range then return false,"Fuera de alcance" end
+    if not A.clear(x,z,0) then return false,"Elegí piso libre" end
     return true
 end
 -- Segment vs rectangle. Inflate by the actor's radius for movement planning only.

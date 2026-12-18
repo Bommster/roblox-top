@@ -150,6 +150,12 @@ function Motion:draw(t,actors,zones,line)
         elseif age<0 then continue
         elseif v.kind=="hit" then
             burst(u,3,b,age/0.28,if v.n>=20 then 6.6 else 4.1,if v.n>=20 then gold else white,9)
+        elseif v.kind=="reveal" then
+            local k=unit(age/0.5)
+            if k<1 then
+                ring(u,1.2+k*5,b,3.4+0.8*k,white,1-k,t*4,18,pi*2,0.32)
+                burst(u,3,b,k,7,gold,13)
+            end
         elseif v.kind=="kill" then
             burst(u,2,b,age/0.5,9,fire,14)
         elseif v.dual then
@@ -244,6 +250,26 @@ function Motion:draw(t,actors,zones,line)
             local xx,zz=x+cos(a)*(i%4+2),z+sin(a)*(i%4+2)
             line(xx,0.8+k,zz,xx+0.48*sin(i+8*t),1.8+3.5*k,zz+0.25,0.89*(1-k)+0.06,if i%2==0 then fire else gold,1-k*k)
         end
+    end
+end
+-- Preview markers show cast distance and the footprint, never enemy positions.
+function Motion.guide(g,line)
+    local function ringAt(x,z,r,color,n,dash,width)
+        for j=1,n do
+            local a,b=2*pi*(j-1)/n,2*pi*(j-dash)/n
+            local x1,z1=x+r*cos(a),z+r*sin(a)
+            local x2,z2=x+r*cos(b),z+r*sin(b)
+            line(x1,0.82,z1,x2,0.82,z2,width+0.11,"15303F",0.68)
+            line(x1,0.93,z1,x2,0.93,z2,width,color,0.96)
+        end
+    end
+    ringAt(g.px,g.pz,g.range,foam,56,0.29,0.15)
+    if not g.x then return end
+    local hue=if g.valid then gold else fire
+    ringAt(g.x,g.z,g.radius,hue,28,0,0.26)
+    for j=0,3 do
+        local x,z=cos(j*pi/2),sin(j*pi/2)
+        line(g.x+x*0.42,1,g.z+z*0.42,g.x+x*1.8,1,g.z+z*1.8,0.23,hue,1)
     end
 end
 return Motion

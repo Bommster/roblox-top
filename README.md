@@ -1,19 +1,27 @@
-# Roblox TOP · Prototipo 0.3
+# Roblox TOP · Prototipo 0.4
 
 **Para jugar ya**, abrí [Practica.html](Practica.html) con Chrome o Edge y elegí una clase. La práctica funciona sin conexión ni cuenta y usa el mismo mapa y las mismas reglas de combate que el proyecto de Roblox. El dibujo, la cámara y los controles tienen una implementación propia para el navegador. Solo se juega contra Rook.
 
 **Para editar o probar el PvP**, abrí [Roblox TOP.rbxl](Roblox%20TOP.rbxl) en Roblox Studio tras iniciar sesión. El archivo incluye todos los scripts y modelos. No requiere instalar plugins ni publicar la experiencia.
 
-[Ver la selección de objetivos y el kiteo · 9 segundos](docs/Controles-0.3.mp4)
+[Ver cómo Fire Flask revela a Rook · 5 segundos](docs/Fire-Flask-0.4.mp4) · [Ver la selección de objetivos y el kiteo · 9 segundos](docs/Controles-0.3.mp4)
 
-![La X dorada indica una habilidad preparada](docs/practica.png)
+![La línea punteada marca el alcance de Fire Flask y el círculo dorado muestra dónde va a caer el fuego](docs/practica.png)
+
+## Cómo revelar a un rival en sigilo
+
+Elegí **Gunslinger** y esperá a que Rook se acerque. Cuando desaparezca, apretá **F** y hacé clic en el piso a unos pasos de tu personaje, hacia donde lo viste por última vez. Si acertás, aparece **¡Sigilo revelado!**. Hacé clic sobre el rival para empezar a disparar.
+
+- El centro del fuego puede caer hasta a **26 studs** de tu personaje. Si la mira se pone roja, podés corregir el punto sin gastar la habilidad. El personaje no camina para ponerse a tiro.
+- El fuego cubre un radio de **6 studs durante 3 segundos**. Rompe el sigilo al caer, si el rival entra después o si intenta ocultarse adentro. La botella pasa por encima de las cajas, pero el fuego no atraviesa obstáculos.
+- El impacto inflige 8 puntos de daño y las llamas otros 6 cada medio segundo. No te dañan a vos. Fire Flask tarda 12 segundos en recargarse.
 
 ## Primera ronda
 
 1. Probá **Gunslinger** con **Iron Charm** para empezar con 25 puntos extra de vida. **Wind Charm** aumenta la velocidad en 2.
 2. **Clic en el piso** para correr. Cortás los básicos, la persecución y las habilidades pendientes. La marca verde indica el destino.
 3. **Clic sobre el rival** para acercarte y repetir ataques básicos. La espada marca dónde podés atacar. Las esquinas rojas y la barra de recarga indican el ataque activo. Para kitear, dispará, hacé clic en el piso para alejarte y volvé a hacer clic sobre el rival cuando se recargue el básico.
-4. **Habilidad y luego clic en el rival** para atacar con una habilidad. La X dorada confirma que estás apuntando. La recarga empieza al lanzar el ataque. Las habilidades por sí solas no activan los básicos. Si ya estabas atacando a ese rival, los básicos continúan. El clic derecho o repetir la tecla cancela la mira. **X** detiene todo.
+4. **Habilidad y luego clic en el rival** para los ataques dirigidos. La **F de Gunslinger** se apunta al piso. La **Q y la F de Corsair** se activan al instante. La recarga empieza al lanzar la habilidad. Si ya estabas atacando al rival, los básicos continúan. Las habilidades por sí solas no los activan. El clic derecho o repetir la tecla cancela la mira. **X** detiene todo.
 5. Cada baja vale un punto. Reaparecés en 3 segundos con tu equipo. Volvé a marcar al rival si muere o entra en sigilo. Gana quien tenga más bajas después de 5 minutos.
 
 | Clase | Q | E | R | F |
@@ -21,7 +29,7 @@
 | **Corsair** · dos espadas | Mist Veil · sigilo | Cross Rush · doble golpe y aturdimiento | Gale Cut · corte a distancia | Flurry · acelera ataques y movimiento |
 | **Gunslinger** · pistola | Chain Shot · frena | Powder Seal · silencia | Deadeye · tiro potente | Fire Flask · fuego en área |
 
-También podés usar **1–4** o los botones en pantalla. En una pantalla táctil, tocá el piso para desplazarte o al rival para atacarlo. Para una habilidad ofensiva, tocá su botón y después al enemigo.
+También podés usar **1–4** o los botones en pantalla. En una pantalla táctil, tocá el piso para desplazarte o al rival para atacarlo. Para lanzar Fire Flask, tocá **Fuego** y después el piso.
 
 ### Combos para probar
 
@@ -35,9 +43,10 @@ El [Short de Chaos Argent](https://www.youtube.com/shorts/AAR9rd1-e6U) sirvió p
 
 - Iniciá una prueba con **Play**. Elegí la clase y entrá al puerto. Al entrar solo, Rook usa la clase opuesta.
 - En el modo **Server & Clients**, iniciá dos clientes y elegí una clase en cada uno. Al entrar el segundo, desaparece Rook y se reinicia el marcador. Verificá que una caja bloquee los disparos y que el sigilo quite el marcador del rival.
+- Con Corsair en sigilo, lanzá Fire Flask donde creas que se escondió. Si acertás, ambos jugadores deberían ver el fin del sigilo en el mismo instante. Probá también entrar al fuego en sigilo después del lanzamiento.
 - Al finalizar la ronda, usá **Elegir equipo** para cambiar de clase durante los 10 segundos previos a la revancha. Cerrá un cliente y comprobá que el otro vuelva a practicar contra Rook.
 
-La versión 0.3 se concentra en el combate. La extracción, el inventario persistente, los intercambios y las ventas quedan para después del primer duelo entre dos personas. [Hoja de ruta](HOJA-DE-RUTA.md).
+La versión 0.4 se concentra en el combate. La extracción, el inventario persistente, los intercambios y las ventas quedan para después del primer duelo entre dos personas. [Hoja de ruta](HOJA-DE-RUTA.md).
 
 ## Código y pruebas
 

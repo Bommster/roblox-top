@@ -34,7 +34,7 @@ cmd.OnServerEvent:Connect(function(player,op,x,z)
     elseif op=="join" then
         user.ui=true
         match:join(user.id,player.DisplayName,x,z)
-    elseif op=="skill" or op=="focus" then
+    elseif op=="skill" or op=="focus" or op=="flask" then
         local ok,reason=match:command(user.id,op,x,z)
         if ok==false then out:FireClient(player,false,reason) end
     else match:command(user.id,op,x,z) end

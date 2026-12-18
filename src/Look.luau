@@ -189,8 +189,9 @@ end
 function Look.forget(id)
     motion:clear(id)
 end
-function Look.render(t,actors,zones)
+function Look.render(t,actors,zones,guide)
     local old=used;used=0
+    if guide then Motion.guide(guide,line) end
     motion:draw(t,actors,zones,line)
     for i=used+1,old do pool[i].Transparency=1 end
 end
@@ -221,7 +222,7 @@ function Look.action(e,actors,t)
     end
 end
 function Look.zone(area)
-    local p=marker(12,"FF5D15")
+    local p=marker((area.radius or 6)*2,"FF5D15")
     p.CFrame=C(area.x,0.52,area.z)*rot(0,0,90)
     p.Transparency=0.68
     return p

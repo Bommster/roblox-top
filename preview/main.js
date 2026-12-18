@@ -86,12 +86,12 @@ const classes=['Corsair','Gunslinger'],keys=['Q','E','R','F']
 const buttons=[...$('skills').children]
 let selected=0,charm=1,active=false,now=0,phase='waiting',previous='',tick,screenData
 let queued=[],zones=[],effects=[]
-let armed=0,cursor=null,destination=null,hitUntil=-1
+let armed=0,cursor=null,destination=null,hitUntil=-1,concealed=false,enemyKills=0
 const canvas=renderer.domElement
 function refresh(){
   $('description').replaceChildren(...skills[selected].map(([s],i)=>{
     const d=document.createElement('div')
-    d.innerHTML='<kbd>'+keys[i]+'</kbd>'+s+(selected===0&&(i===0||i===3)?' · propio':'')
+    d.innerHTML='<kbd>'+keys[i]+'</kbd>'+s+(selected===0&&(i===0||i===3)?' · propio':selected===1&&i===3?' · al piso':'')
     return d
   }))
   for(const [name,idx] of [['classes',selected],['items',charm-1]]){
@@ -110,7 +110,7 @@ function dispose(obj){
 let noticeUntil=0,locked=false,queuedSkill=0,nextSkill=0,basicAt=0,noticeText='',zoom=61,damageLane=0
 const triggered=[-1,-1,-1,-1]
 function start(){
-  armed=0;cursor=destination=null;hitUntil=-1
+  armed=0;cursor=destination=null;hitUntil=-1;concealed=false;enemyKills=0
   noticeUntil=0;basicAt=0;locked=false
   triggered.fill(-1)
   for(const v of rigs){dispose(v.g);dispose(v.mark)}
@@ -134,9 +134,10 @@ function selectSkill(i){
   const p=screenData[0]
   const left=p[14+i]-now
   if(phase!=='fight')return
-  if(left>.25||p[9]>now+.25||p[10]>now+.25){
+  const tolerance=selected===1&&i===4?0:.25
+  if(left>tolerance||p[9]>now+tolerance||p[10]>now+tolerance){
     armed=0
-    noticeText=left>.25?skills[selected][i-1][0]+' · recarga '+left.toFixed(1)+' s':p[9]>now?'Aturdido':'Silencio'
+    noticeText=left>tolerance?skills[selected][i-1][0]+' · recarga '+left.toFixed(1)+' s':p[9]>now?'Aturdido':'Silencio'
     noticeUntil=now+.83
     return
   }
@@ -164,6 +165,61 @@ window.onkeydown=e=>{
 window.onblur=()=>{armed=0;cursor=null}
 const vec=(...p)=>new T.Vector3(...p)
 const mouse=new T.Raycaster()
+const fire=geo.flask
+function groundAim(){return armed===4&&selected===1}
+function floorPoint(pt){
+  mouse.setFromCamera({x:pt.x/innerWidth*2-1,y:1-pt.y/innerHeight*2},camera)
+  return mouse.ray.intersectPlane(new T.Plane(vec(0,1,0),-.5),vec())
+}
+function fireSpot(pt){
+  const goal=floorPoint(pt)
+  if(!goal)return {reason:'Elegí piso libre'}
+  const {x,z}=goal,p=screenData[0]
+  const distance=Math.hypot(p[0]-x,p[1]-z)
+  const blocked=Math.abs(x)>geo.width||Math.abs(z)>geo.depth||
+    geo.cover.some(([cx,cz,w,h])=>Math.abs(x-cx)<w/2&&Math.abs(z-cz)<h/2)
+  return {goal,distance,reason:distance>fire.range?'Fuera de alcance':blocked?'Elegí piso libre':''}
+}
+function guideMesh(inner,outer,color,alpha,dashed=false){
+  const geo=new T.RingGeometry(inner,outer,168)
+  if(dashed){
+    const ids=Array.from(geo.index.array).filter((_,i)=>Math.floor(i/6)%3!==2)
+    geo.setIndex(ids)
+  }
+  const mat=new T.MeshBasicMaterial({color,side:T.DoubleSide,transparent:true,
+    opacity:alpha,depthTest:false,depthWrite:false})
+  const mesh=new T.Mesh(geo,mat)
+  mesh.rotation.x=-Math.PI/2
+  mesh.visible=false
+  scene.add(mesh)
+  return mesh
+}
+const castRange=guideMesh(fire.range-.19,fire.range+.03,0x80ffdf,.95,true)
+const rangeEdge=guideMesh(fire.range-.31,fire.range+.15,0x143142,.81,true)
+const targetFill=guideMesh(0,fire.radius,0xffad35,.25)
+const targetRing=guideMesh(fire.radius-.23,fire.radius,0xffdb65,.98)
+const targetEdge=guideMesh(fire.radius-.35,fire.radius+.11,0x172935,.8)
+;[rangeEdge,castRange,targetFill,targetEdge,targetRing].forEach((m,i)=>m.renderOrder=10+i)
+function drawGuide(active,pt){
+  const aim=active&&pt?fireSpot(pt):null
+  rangeEdge.visible=castRange.visible=active
+  targetFill.visible=targetRing.visible=targetEdge.visible=Boolean(aim?.goal)
+  if(!active)return null
+  const p=screenData[0]
+  rangeEdge.position.set(p[0],.5,p[1]);castRange.position.copy(rangeEdge.position)
+  if(aim?.goal){
+    targetRing.position.copy(aim.goal)
+    targetEdge.position.copy(aim.goal)
+    targetFill.position.copy(aim.goal)
+    targetRing.material.color.setHex(aim.reason?0xff6649:0xffe085)
+    targetFill.material.color.setHex(aim.reason?0xf83a2a:0xffad35)
+  }
+  const tip=$('hint')
+  tip.dataset.state=aim?.reason?'invalid':'ground'
+  tip.textContent=aim?.reason?aim.reason+' · máximo '+fire.range+' studs':
+    'Fuego · elegí el piso · alcance '+fire.range+' · radio '+fire.radius
+  return aim
+}
 function enemyBounds(){
   if(!active||!screenData||!rigs[0].g.visible||screenData[1][4]<=0)return null
   const feet=rigs[0].g.position.clone()
@@ -183,7 +239,9 @@ function overEnemy(pt,box){
 }
 function updatePointer(){
   const live=active&&phase==='fight'&&screenData&&screenData[0][4]>0
-  const box=live?enemyBounds():null
+  const ground=Boolean(live&&groundAim())
+  const spot=drawGuide(ground,cursor)
+  const box=live&&!ground?enemyBounds():null
   const over=overEnemy(cursor,box)
   const pointer=$('pointer'),reticle=$('reticle')
   const custom=live&&cursor&&!cursor.touch&&(armed||over)
@@ -192,8 +250,9 @@ function updatePointer(){
   if(custom){
     pointer.style.left=cursor.x+'px';pointer.style.top=cursor.y+'px'
     pointer.dataset.mode=armed?'cast':'attack'
-    pointer.dataset.valid=over?'yes':'no'
-    pointer.lastElementChild.textContent=armed?skills[selected][armed-1][0]:locked?'Atacando':'Atacar'
+    pointer.dataset.ground=ground?'yes':'no'
+    pointer.dataset.valid=(ground?!spot?.reason:over)?'yes':'no'
+    pointer.lastElementChild.textContent=ground&&spot?.distance!==undefined?Math.ceil(spot.distance)+' / '+fire.range+' studs':armed?skills[selected][armed-1][0]:locked?'Atacando':'Atacar'
   }
   const queuedTarget=queuedSkill&&(selected===1||queuedSkill===2||queuedSkill===3)
   reticle.hidden=!box||!(locked||over||queuedTarget)
@@ -221,6 +280,16 @@ canvas.onpointerdown=e=>{
   if(e.button===2){armed=0;updatePointer();return}
   if(e.button!==0)return
   cursor=position(e)
+  if(groundAim()){
+    const {goal,reason}=fireSpot(cursor)
+    if(reason){
+      noticeText=reason;noticeUntil=now+.82;updatePointer()
+      return
+    }
+    armed=0;noticeUntil=0
+    command('flask',goal.x,goal.z)
+    return
+  }
   const selectedSkill=armed
   armed=0;noticeUntil=0
   if(overEnemy(cursor,enemyBounds())){
@@ -229,8 +298,7 @@ canvas.onpointerdown=e=>{
     else command('attack')
     return
   }
-  mouse.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
-  const goal=mouse.ray.intersectPlane(new T.Plane(vec(0,1,0),0),vec())
+  const goal=floorPoint(cursor)
   if(goal)command('go',goal.x,goal.z)
 }
 function project(v){
@@ -290,9 +358,9 @@ function draw(dt){
   let dist=95
   if(active&&screenData){
     const [p,q]=screenData
-    const desired=vec(p[0]+Math.max(-11,Math.min(11,(q[0]-p[0])*.28)),1,p[1]+(q[1]-p[1])*.23)
+    const desired=concealed?vec(p[0],1,p[1]):vec(p[0]+Math.max(-11,Math.min(11,(q[0]-p[0])*.28)),1,p[1]+(q[1]-p[1])*.23)
     focus.lerp(desired,1-Math.exp(-11*dt))
-    const ideal=Math.max(47,Math.min(62,43+Math.hypot(q[0]-p[0],q[1]-p[1])*.62))
+    const ideal=concealed?58:Math.max(47,Math.min(62,43+Math.hypot(q[0]-p[0],q[1]-p[1])*.62))
     zoom+=(ideal-zoom)*(1-Math.exp(-5*dt))
     dist=zoom*Math.max(1,Math.min(1.7,1/camera.aspect))
     camera.position.copy(focus).add(vec(0,.85,.527).multiplyScalar(dist))
@@ -318,7 +386,7 @@ function draw(dt){
         for(const o of group)bounds.box.expandByObject(o)
       }
       const b=bounds.box
-      const dim=[p,q].some(a=>a[0]>b.min.x-1&&a[0]<b.max.x+1&&a[1]<b.min.z+1&&a[1]>b.min.z-9)
+      const dim=(concealed?[p]:[p,q]).some(a=>a[0]>b.min.x-1&&a[0]<b.max.x+1&&a[1]<b.min.z+1&&a[1]>b.min.z-9)
       for(const o of group){
         o.material.transparent=dim;o.material.opacity=dim ? .22 : 1
       }
@@ -355,11 +423,11 @@ function updateUI(p,q,end,status){
     chart.fill()
   }
   $('hp').textContent=p[4]+' / '+p[5]
-  $('botHp').textContent=q[4]+' / '+q[5]
+  $('botHp').textContent=concealed?'Sigilo':q[4]+' / '+q[5]
   $('life').style.width=p[4]/p[5]*100+'%'
-  $('botLife').style.width=q[4]/q[5]*100+'%'
+  $('botLife').style.width=concealed?'0%':q[4]/q[5]*100+'%'
   $('me').textContent=rigs[1].name+' · '+p[6]+' bajas'
-  $('bot').textContent=rigs[0].name+' · '+q[6]+' bajas'
+  $('bot').textContent=rigs[0].name+' · '+enemyKills+' bajas'
   const sec=Math.max(0,Math.ceil(end-now))
   $('timer').textContent=[Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')
   if(p[4]<=0||phase!=='fight')armed=0
@@ -367,9 +435,10 @@ function updateUI(p,q,end,status){
   const hint=$('hint')
   hint.dataset.state=armed?'aim':locked?'attack':p[8]?'move':'idle'
   hint.textContent=armed?skills[selected][armed-1][0]+' · clic en el rival':
+    concealed?(p[18]>now?'Rook en sigilo':'Rook en sigilo · F y clic en el piso'):
     q[4]<=0?'Rook reaparece en '+Math.max(1,Math.ceil(q[7]-now))+' s':
     (now<hitUntil&&locked?'¡Golpe!':status)+'   ·   '+distance+' studs'
-  $('notice').hidden=now>noticeUntil||phase!=='fight'||p[4]<=0
+  $('notice').hidden=now>noticeUntil||phase!=='fight'||p[4]<=0||(groundAim()&&!cursor?.touch&&noticeText==='Fuera de alcance')
   $('notice').textContent=noticeText
   const basicDelay=(selected===0 ? .48:.82)*(p[11]>now ? .58:1)
   $('cadence').hidden=(!locked&&now>basicAt+.28)||phase!=='fight'||p[4]<=0
@@ -390,7 +459,8 @@ function updateUI(p,q,end,status){
 async function step(dt){
   const [action,x,z]=queued.shift()||['',0,0]
   const args=await tick(dt,action,x||0,z||0)
-  const [stage,time,end,left,right,events,areas,status,result,mine,theirs,strokes,message,pending,lock,next,buffer,goalX,goalZ]=args
+  const [stage,time,end,left,right,events,areas,status,result,mine,theirs,strokes,message,pending,lock,next,buffer,goalX,goalZ,hidden,kills]=args
+  concealed=hidden;enemyKills=kills
   locked=lock;queuedSkill=pending;basicAt=next;nextSkill=buffer
   if(message){noticeUntil=time+.83;noticeText=message}
   rigs[0].pose=theirs.split(',').map(Number)
@@ -406,8 +476,8 @@ async function step(dt){
     previous=areas
     if(areas)for(const area of areas.split('|')){
       const [x,z]=area.split(',').map(Number)
-      const fire=ring(0xff5311,6);fire.position.set(x,.71,z);zones.push(fire)
-      const disc=new T.Mesh(new T.CircleGeometry(6,36),new T.MeshBasicMaterial({color:0xff6300,transparent:true,opacity:.35}))
+      const rim=ring(0xff5311,fire.radius);rim.position.set(x,.71,z);zones.push(rim)
+      const disc=new T.Mesh(new T.CircleGeometry(fire.radius,36),new T.MeshBasicMaterial({color:0xff6300,transparent:true,opacity:.35}))
       disc.rotation.x=-Math.PI/2;disc.position.set(x,.69,z);scene.add(disc);zones.push(disc)
     }
   }

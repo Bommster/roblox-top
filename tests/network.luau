@@ -65,6 +65,24 @@ tick(4460)
 assert(inbox[a].phase=="results" and inbox[b].result==inbox[a].result)
 tick(200)
 assert(inbox[a].phase=="fight" and find(a).kills==0)
+events:Fire(a,"go",3,0);events:Fire(b,"go",-3,0)
+tick(53)
+events:Fire(a,"skill",1);tick(1)
+assert(#inbox[b].actors==1 and find(a).hide>inbox[b].t)
+events:Fire(b,"flask",60,0);tick(1)
+assert(#inbox[b].zones==0 and inbox[b].cd[4]==0 and #inbox[b].actors==1)
+events:Fire(b,"flask",2,0);tick(1)
+assert(#inbox[b].actors==2 and #inbox[b].zones==1)
+assert(inbox[b].target==-1 and find(a).hp==find(a).max-8)
+assert(inbox[b].zones[1].x==2 and inbox[b].cd[4]>inbox[b].t)
+for _,client in {a,b} do
+    local reveal=false
+    for _,v in inbox[client].fx do
+        if v.kind=="reveal" and v.actor==idB and v.other==idA then reveal=true end
+    end
+    assert(reveal)
+end
+print("PASS two clients: private stealth, rejected ground order, synchronized reveal")
 players.PlayerRemoving:Fire(b)
 tick(1)
 assert(inbox[a].practice and #inbox[a].actors==2)

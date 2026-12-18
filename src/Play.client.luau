@@ -57,6 +57,8 @@ net.OnClientEvent:Connect(function(packet,msg)
     for _,event in packet.fx do
         Look.action(event,visual,packet.t)
         if event.kind=="swing" and event.actor==packet.id then ui.hitAt=packet.t end
+        if event.kind=="reveal" and event.actor==packet.id then ui:notify("¡Sigilo revelado!") end
+        if event.kind=="reveal" and event.other==packet.id then ui:notify("El fuego reveló tu posición") end
         if event.kind=="skill" and event.actor==packet.id and mine then
             ui:notify(A[mine.class].skills[event.n].name)
         end
@@ -98,14 +100,27 @@ local function pickAt(pos,pad)
     end
     return pick
 end
+local function floorPoint(pos)
+    local ray=camera:ViewportPointToRay(pos.X,pos.Y)
+    if ray.Direction.Y>=0 then return nil end
+    return ray.Origin-ray.Direction*((ray.Origin.Y-0.5)/ray.Direction.Y)
+end
 local function pointAt(pos,pad)
     if not ui.live or not camera then return end
+    if ui:ground() then
+        local spot=floorPoint(pos)
+        if not spot then return end
+        local ok,reason=A.flaskSpot(mine.x,mine.z,spot.X,spot.Z)
+        if not ok then ui:notify(reason);return end
+        ui.armed=nil
+        cmd:FireServer("flask",spot.X,spot.Z)
+        return
+    end
     local pick=pickAt(pos,pad)
     if pick then ui:enemy(pick);return end
     ui.armed=nil
-    local ray=camera:ViewportPointToRay(pos.X,pos.Y)
-    if ray.Direction.Y>=0 then return end
-    local spot=ray.Origin-ray.Direction*(ray.Origin.Y/ray.Direction.Y)
+    local spot=floorPoint(pos)
+    if not spot then return end
     local x,z=A.destination(spot.X,spot.Z,mine.x,mine.z)
     cmd:FireServer("go",x,z)
     Look.waypoint(x,z)
@@ -134,6 +149,20 @@ local function pointer()
         UIS.MouseIconEnabled=not custom
     end
 end
+local function fireGuide()
+    ui.fireReason=nil
+    if not ui.live or not ui:ground() then return nil end
+    local sk=A.Gunslinger.skills[4]
+    local g={px=mine.x,pz=mine.z,range=sk.range,radius=sk.radius}
+    if UIS.MouseEnabled then
+        local spot=floorPoint(UIS:GetMouseLocation())
+        if spot then
+            g.x,g.z=spot.X,spot.Z
+            g.valid,ui.fireReason=A.flaskSpot(mine.x,mine.z,g.x,g.z)
+        end
+    end
+    return g
+end
 local camFocus=V(0,0,0)
 local nextHUD=0
 local zoom=78
@@ -144,7 +173,6 @@ Run:BindToRenderStep("HarborCamera",Enum.RenderPriority.Camera.Value+5,function(
     local t=if snapshot then snapshot.t+math.min(0.18,now-received) else 0
     if snapshot then
         for _,a in snapshot.actors do Look.step(visual[a.id],a,snapshot.target==a.id,t,dt) end
-        Look.render(t,snapshot.actors,snapshot.zones)
         if now>nextHUD then
             nextHUD=now+0.1
             ui:update(snapshot,mine,target,t)
@@ -167,6 +195,7 @@ Run:BindToRenderStep("HarborCamera",Enum.RenderPriority.Camera.Value+5,function(
     camera.FieldOfView=48
     camera.CFrame=CFrame.lookAt(camFocus+V(0,0.85,0.527)*distance,camFocus)
     camera.Focus=CFrame.new(camFocus)
+    if snapshot then Look.render(t,snapshot.actors,snapshot.zones,fireGuide()) end
     pointer()
 end)
 cmd:FireServer("hello")

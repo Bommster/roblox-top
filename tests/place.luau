@@ -19,7 +19,7 @@ local function check(object,path)
 end
 check(client.Motion,"Motion");check(shared.Arena,"Arena");check(client.Play,"Play.client");check(client.Look,"Look")
 check(client.HUD,"HUD");check(server.Simulation,"Simulation");check(server.Game,"Game.server")
-local data={stage={},rigs={},cover=A.cover}
+local data={stage={},rigs={},cover=A.cover,flask=A.Gunslinger.skills[4],width=A.width,depth=A.depth}
 local function shape(p)
     local arr={p.CFrame:GetComponents()}
     for i,n in arr do arr[i]=math.round(n*10000)/10000 end
@@ -194,4 +194,27 @@ render(1/30)
 sample.actors=fighters
 incoming.fire(sample)
 render(1/30)
-print("PASS client startup, camera, click targeting, touch, no WASD/T, and stealth (mock services)")
+-- With the cursor on a character, F still sends ground coordinates, never an id.
+sample.id=2
+incoming.fire(sample)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.F},false)
+local function cursorRay(x)
+    return function() return {Origin=r.Vector3.new(x,27,0),Direction=r.Vector3.new(0,-1,0)} end
+end
+scene.CurrentCamera.ViewportPointToRay=cursorRay(37)
+render(1/30)
+local before=lastAction
+input.InputBegan.fire(click,false)
+assert(lastAction==before,"invalid landing unexpectedly walked, attacked or spent the spell")
+scene.CurrentCamera.ViewportPointToRay=cursorRay(8)
+render(1/30)
+input.InputBegan.fire(click,false)
+assert(lastAction[1]=="flask" and lastAction[2]==8 and lastAction[3]==0)
+sample.actors={fighters[2]}
+incoming.fire(sample)
+input.InputBegan.fire({KeyCode=r.Enum.KeyCode.F},false)
+scene.CurrentCamera.ViewportPointToRay=cursorRay(3)
+render(1/30)
+input.TouchTap.fire({cursor},false)
+assert(lastAction[1]=="flask" and lastAction[2]==3 and lastAction[3]==0)
+print("PASS client startup, camera, click targeting, touch, no WASD/T, stealth and ground targeting (mock services)")

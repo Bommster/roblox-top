@@ -58,6 +58,12 @@ h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-h
 #pointer[data-mode=attack] span{color:#ffad96}
 #pointer[data-valid=yes] .cast circle{fill:#ffa43357;stroke:#fff}
 #skills button{touch-action:manipulation}
+#hint[data-state="ground"]{color:#ffe285;border:1px solid #ffc066}
+#hint[data-state="invalid"]{color:#ffac99;border:1px solid #ff7054}
+#pointer[data-mode="cast"][data-ground="yes"][data-valid="no"] .cast path:last-child,
+#pointer[data-mode="cast"][data-ground="yes"][data-valid="no"] .cast circle{stroke:#ff7357}
+#pointer[data-ground="yes"][data-valid="no"] span{color:#ff9a78}
+#pointer[data-ground="yes"] span{min-width:88px;text-align:center}
 </style>
 <body>
 <div id="labels"><div class="tag" id="tag1"></div><div class="tag" id="tag0"></div></div>

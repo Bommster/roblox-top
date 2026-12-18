@@ -26,6 +26,8 @@ check("Valid selection, countdown, practice against opposite class",function()
     run(s,4.8)
     assert(s.phase=="ready")
     run(s,6)
+    assert(s.people[0].hide>s.time,"Rook should try to approach in stealth")
+    run(s,3)
     assert(s.phase=="fight" and s.people[1].hp<s.people[1].max)
 end)
 check("Second connection replaces bot, departure restores practice",function()
@@ -84,7 +86,7 @@ check("Slow, silence, Deadeye and persistent fire",function()
     run(s,0.3);assert(s:command(2,"skill",2,1))
     assert(not s:command(1,"skill",4))
     run(s,0.3);assert(s:command(2,"skill",3,1))
-    run(s,0.3);assert(s:command(2,"skill",4,1));s:command(2,"focus",false)
+    run(s,0.3);assert(s:command(2,"flask",a.x,a.z));s:command(2,"focus",false)
     local hp=a.hp
     run(s,3.3);assert(#s.zones==0 and a.hp==hp-36)
 end)
@@ -117,6 +119,8 @@ check("Select, close distance, cast once and continue to auto attack",function()
         local s=Sim.new()
         s:join(1,"Solo",class,1)
         local p=s.people[1]
+        -- Keep the target visible for this continuous basic attack test.
+        s.people[0].cd[1]=math.huge
         s:command(1,"focus",0)
         run(s,5.1)
         assert(s:command(1,"skill",3,0) and p.pending==3 and p.cd[3]==0)
@@ -241,5 +245,66 @@ check("Clicking a spell target breaks stealth while approaching, aiming alone ne
     assert(not s:command(1,"skill",3) and a.hide>s.time)
     assert(s:command(1,"skill",3,2) and a.hide==0 and a.pending==3)
     assert(a.cd[3]==0 and not a.locked)
+end)
+check("Free ground placement on an empty spot, exact range and cooldown",function()
+    local s,a,b=duel()
+    a.x,b.x=-33,0
+    assert(not s:command(1,"flask",0,0))
+    assert(not s:command(2,"skill",4,1),"An actor id is not a ground position")
+    for _,point in {{26.001,0},{-13,-7},{math.huge,3},{0/0,0},{3,false},{"4",2},{2,{}},{nil,0}} do
+        assert(not s:command(2,"flask",point[1],point[2]))
+        assert(b.cd[4]==0 and #s.zones==0 and not b.pending and #b.path==0)
+    end
+    assert(s:command(2,"flask",26,0))
+    assert(#s.zones==1 and s.zones[1].x==26 and b.cd[4]==s.time+12)
+    assert(not s:command(2,"flask",0,0))
+    run(s,3.1)
+    assert(#s.zones==0 and a.hp==a.max and b.hp==b.max and b.x==0 and not b.locked)
+end)
+check("Fire immediately reveals hidden actors, ticks six times, never auto-targets",function()
+    local s,a,b=duel()
+    assert(s:command(1,"skill",1) and not s:visible(b,a))
+    assert(s:command(2,"flask",a.x,a.z))
+    assert(a.hide==0 and s:visible(b,a) and a.hp==a.max-8)
+    assert(not b.locked and not b.follow and b.hp==b.max)
+    run(s,3.05)
+    assert(a.hp==a.max-44 and #s.zones==0)
+    local n=0
+    for _,evt in s.events do if evt.kind=="reveal" then n+=1 end end
+    assert(n==1)
+end)
+check("Area edge, multiple victims, obstacles, entering flame and hiding between ticks",function()
+    local s,a,b=duel()
+    s:join(3,"Third","Corsair",1)
+    local c=s.people[3]
+    c.x,c.z,c.safe=6,0,0
+    a.x=-6.01
+    s:command(1,"skill",1);s:command(3,"skill",1)
+    assert(s:command(2,"flask",0,0))
+    assert(a.hide>s.time and a.hp==a.max and c.hide==0 and c.hp==c.max-8)
+    s:command(1,"go",-4,0);s:step(A.tick)
+    assert(a.hide==0 and a.hp==a.max)
+    run(s,0.55)
+    assert(a.hp==a.max-6 and c.hp==c.max-14)
+    local m,p,q=duel()
+    assert(m:command(2,"flask",p.x,p.z))
+    assert(m:command(1,"skill",1));m:step(A.tick)
+    assert(p.hide==0)
+    local r,d,f=duel()
+    d.x,d.z,f.x,f.z=-13,-12,-18,-5
+    d.hide=r.time+2
+    assert(r:command(2,"flask",-16.1,-7.1))
+    assert(d.hp==d.max and d.hide>r.time)
+end)
+check("Stun, silence, scene bounds and a fire at the caster's feet",function()
+    local s,a,b=duel()
+    b.stun=s.time+1
+    assert(not s:command(2,"flask",0,0))
+    b.stun=0;b.mute=s.time+1
+    assert(not s:command(2,"flask",0,0))
+    b.mute=0;b.x=58
+    assert(not s:command(2,"flask",65,0))
+    assert(s:command(2,"flask",b.x,b.z))
+    assert(b.hp==b.max and #s.zones==1)
 end)
 print(passed,"duel checks passed")

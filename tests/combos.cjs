@@ -1,18 +1,19 @@
 // Deterministic render test. Advance the animation clock, never game state.
-// Set CAPTURE=1 to export the two sequences at 30 fps for a review reel.
+// Set CAPTURE=1 to export a 30 fps clip of ground targeting and a reveal.
 const { chromium }=require('playwright')
 const assert=require('node:assert/strict')
 const {pathToFileURL}=require('node:url')
 const path=require('node:path')
 const fs=require('node:fs')
 const capture=process.env.CAPTURE==='1'
-const out=path.resolve('build/frames03')
+const out=path.resolve('build/frames04')
 fs.mkdirSync(out,{recursive:true})
 let frame=0
 async function run(){
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
  try{
-  for(const gun of [false,true]){
+  for(const mode of ['blade','gun','fire']){
+   const gun=mode!=='blade'
    const page=await browser.newPage({offline:true,viewport:{width:1080,height:660}})
    const errors=[]
    page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
@@ -47,21 +48,65 @@ async function run(){
      if(click)await page.mouse.click(x,y)
    }
    await step(.05)
+   if(mode==='fire'){
+     // Wait in place, let Rook approach, aim blind near our own feet.
+     for(let i=0;i<50;i++)await step(.16)
+     for(let j=0;j<186;j++){
+       if(j===5)await page.mouse.move(730,330)
+       if(j>=12&&j<24)await page.mouse.move(730+(j-11)*18,330)
+       if(j===24)await floor(946,330)
+       if(j>=39&&j<58)await page.mouse.move(946-(j-38)*13,330)
+       if(j>=62&&j<79)await page.mouse.move(699-(j-61)*6.5,330)
+       if(j===84)await floor(588,330)
+       if(j===88)await page.mouse.move(840,460)
+       const data=await step(1/30,j===5?'f':undefined)
+       if([5,24,59,75,83,84,97,165].includes(j))console.log('flask',j,...data)
+       if(j===24){
+         assert(data[0].includes('Fuera de alcance'))
+         assert.equal(data[4],0)
+       }
+       if(j===83){
+         assert.equal(data[3],'Sigilo')
+         assert.equal(await page.locator('#tag0').isVisible(),false)
+         assert.equal(data[4],0)
+       }
+       if(j===84){
+         assert.equal(data[1],'¡Sigilo revelado!')
+         assert.equal(data[3],'182 / 190')
+         assert.equal(data[4],1)
+         assert.equal(await page.locator('#tag0').isVisible(),true)
+       }
+       if([24,79,92,104].includes(j))await page.screenshot({path:'build/fire'+j+'.png'})
+       if(capture&&j<143)await page.screenshot({path:path.join(out,String(frame++).padStart(4,'0')+'.jpg'),type:'jpeg',quality:92})
+     }
+     assert.deepEqual(errors,[])
+     console.log('PASS invalid click, hidden Rook, blind cast and instant reveal')
+     await page.close()
+     continue
+   }
    for(let j=0;j<33;j++)await step(.16)
    await floor(1000,325)
    for(let j=0;j<12;j++)await step(.155)
    const seen=new Set()
    const label=gun?'gun':'blade'
    const keys=gun?{0:'q',35:'e',69:'r',98:'f'}:{2:'f',12:'q',41:'e',65:'r'}
-   const clicks=gun?[6,16,41,51,76,86,106,120,152]:[29,49,73]
+   const clicks=gun?[6,16,41,51,76,86,120,152]:[29,49,73]
    const retreat=gun?[20,55,91,125,157]:[]
    let hits=0,confirmed=0,stopped=0
    for(let j=0;j<177;j++){
      if(retreat.includes(j))await floor(258,j<90?349:470)
+     if(gun&&j===99)await page.mouse.move(1010,330)
+     if(gun&&j===100)await floor(1010,330)
+     if(gun&&j===102)await page.mouse.move(650,300)
+     if(gun&&j===106)await floor(650,300)
      if(clicks.includes(j))await target(true)
      if(clicks.some(i=>j>=i-5&&j<i))await target(false)
      const data=await step(1/30,keys[j])
-     if(data[1])seen.add(data[1])
+     if(data[1]==='¡Sigilo revelado!')seen.add('Fire Flask')
+     else if(data[1]&&!['Rook entró en sigilo','Fuera de alcance'].includes(data[1]))seen.add(data[1])
+     if(gun&&j===100)assert(data[0].includes('Fuera de alcance')&&data[4]===3)
+     if(gun&&j===104)assert.equal(data[3],'Sigilo')
+     if(gun&&j===106)assert(data[1]==='¡Sigilo revelado!'&&data[4]===4&&data[3]==='92 / 190')
      if(clicks.includes(j)||retreat.includes(j)||keys[j]||j%30===0)console.log(label,j,...data)
      if(data[0].includes('¡Golpe!'))hits++
      if(gun&&retreat.includes(j)){
@@ -75,8 +120,7 @@ async function run(){
      if(gun&&j===35)assert.equal(data[4],1,'arming should not spend cooldown')
      if(!gun&&j===27)assert(data[0].includes('Sigilo'))
      if(!gun&&j===29)assert(!data[0].includes('Sigilo'))
-     if(capture&&(gun?j<160:j<119))await page.screenshot({path:path.join(out,String(frame++).padStart(4,'0')+'.jpg'),type:'jpeg',quality:92})
-     if([0,14,27,44,54,66,77,96,104,112,123,143,158,170].includes(j))await page.screenshot({path:'build/'+label+j+'.png'})
+     if([0,14,27,44,54,66,77,96,100,104,108,112,123,143,158,170].includes(j))await page.screenshot({path:'build/'+label+j+'.png'})
    }
    assert(hits>0,'no basic hit visible')
    if(gun)assert(confirmed>=3&&stopped>=3,'failed shoot and move sequence')
