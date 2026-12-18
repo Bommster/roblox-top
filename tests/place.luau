@@ -69,6 +69,33 @@ end
 print("PASS rbxl: camera, remotes, scripts, cover,",#data.stage,"anchored parts and all four pirate rigs")
 -- Run the production pose and segment renderers, including vertical and
 -- horizontal strokes, without creating marketplace dependencies.
+data.arena.variants=A.variants
+data.arena.starters=A.starters
+data.arena.defaults=A.defaults
+data.arena.prices=A.prices
+data.arena.slots=A.slots
+data.arena.labels=A.labels
+for _,id in A.starters do
+    local d=A.items[id]
+    if d.slot~="Weapon" then continue end
+    local base=A.loadout({},d.class)
+    base.Weapon=id
+    local a={class=d.class,id=100+id,name=d.name,mods=A.stats(d.class,base),x=0,z=0,fx=0,fz=-1,hp=100,max=100,hide=0,stun=0,rage=0,mute=0,slow=0,safe=0}
+    local rig=look.new(a,true)
+    look.step(rig,a,false,0,.1)
+    local pieces={}
+    for _,part in rig.bits do
+        local bit=shape(part.part)
+        bit.joint=part.limb
+        table.insert(pieces,bit)
+    end
+    data.rigs[d.name]=pieces
+    if d.name=="Longbow" then
+        table.insert(fighters,a)
+        a.id=#fighters
+    end
+    rig.model:Destroy()
+end
 local rigs={}
 for id,fighter in fighters do rigs[id]=look.new(fighter,id==1) end
 local t=1
@@ -77,7 +104,7 @@ for id,fighter in fighters do
         local k=if index==0 then "swing" else "skill"
         local event={actor=id,other=if id==1 then 2 else 1,kind=k,n=index,x=0,z=0,u=if id==1 then 5 else 14,v=1}
         if index>0 then
-            local wind=A[fighter.class].skills[index].wind
+            local wind=A.spec(fighter).skills[index].wind
             fighter.wind={i=index,start=t,finish=t+wind}
             look.step(rigs[id],fighter,false,t+wind/2,1/60)
             look.render(t+wind/2,fighters,{},nil,{{x=1,z=1,item=3}},{x=10,z=0})
@@ -86,7 +113,7 @@ for id,fighter in fighters do
         end
         look.action(event,rigs,t)
         local zones={}
-        if id==2 and index==4 then zones={{x=14,z=1}} end
+        if (id==2 or id==5) and index==4 then zones={{x=14,z=1,bow=id==5}} end
         local found=0
         for j=1,15 do
             look.step(rigs[id],fighter,false,t+j/60,1/60)
@@ -106,7 +133,7 @@ for id,fighter in fighters do
         end
     end
 end
-print("PASS four basic attack poses, sixteen skills with wind-up, finite segment transforms and effect cleanup")
+print("PASS five basic attack poses, twenty skills with wind-up, finite segment transforms and effect cleanup")
 fs.writeFile("build/geometry.json",json.encode("json",data))
 -- Lune has no running input events or computed UI layout. Stub only these.
 local signal={Connect=function()end}

@@ -11,6 +11,8 @@ if (!(Test-Path tools/rojo.exe) -or !(Test-Path tools/luau.exe) -or !(Test-Path 
 Confirm-LastBuildStep
 & ./tools/luau.exe tests/duel.luau
 Confirm-LastBuildStep
+& ./tools/luau.exe tests/loadouts.luau
+Confirm-LastBuildStep
 & ./tools/lune.exe run tests/network.luau
 Confirm-LastBuildStep
 & ./tools/lune.exe run src/Harbor.build.luau

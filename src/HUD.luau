@@ -167,7 +167,7 @@ function HUD.new(player,cmd,touch)
         guard.Name="Guard"
     end
     function self:ground()
-        return self.armed and self.me and A[self.me.class].skills[self.armed].ground
+        return self.armed and self.me and A.spec(self.me).skills[self.armed].ground
     end
     function self:pointer(pt,over)
         local show=pt~=nil and (over or self.armed~=nil)
@@ -182,7 +182,7 @@ function HUD.new(player,cmd,touch)
             bar.Parent.Guard.Visible=not aim
         end
         hint.TextColor3=col(if self:ground() and self.fireReason then red elseif aim and over and not self:ground() then green elseif aim then amber else red)
-        hint.Text=if aim then A[self.me.class].skills[self.armed].name else (if self.packet.target and self.packet.target~=-1 then "Atacando" else "Atacar")
+        hint.Text=if aim then A.spec(self.me).skills[self.armed].name else (if self.packet.target and self.packet.target~=-1 then "Atacando" else "Atacar")
         return true
     end
     local shade=panel(root,0,0,1,1,"061625")
@@ -234,7 +234,7 @@ function HUD.new(player,cmd,touch)
     function self:choose(i,aid)
         if not self.live then return end
         if self.armed==i then self.armed=nil;return end
-        local sk=A[self.me.class].skills[i]
+        local sk=A.spec(self.me).skills[i]
         self.armed=nil
         if not sk.range and not (aid and sk.aid) then cmd:FireServer("skill",i);return end
         local left=(self.packet.cd[i] or 0)-self.time
@@ -302,7 +302,7 @@ function HUD.new(player,cmd,touch)
         local sec=math.max(0,math.ceil(packet.finish-now))
         clock.Text=string.format("%02d:%02d",math.floor(sec/60),sec%60)
         mode.Text=if packet.practice then "PRÁCTICA" else "PvP   /   "..#packet.ranking
-        for i,sk in A[me.class].skills do
+        for i,sk in A.spec(me).skills do
             local ui=slots[i]
             local left=math.max(0,(packet.cd[i] or 0)-now)
             ui.hot.Text=if self.armed==i then "×" elseif packet.buffer==i then "2°" elseif packet.pending==i then "…" elseif left>0 then string.format("%.1f",left) elseif touch then tostring(i) else keys[i]
@@ -328,11 +328,11 @@ function HUD.new(player,cmd,touch)
         local state=A.status(me,enemy,now)
         help.TextColor3=col(if self.armed then amber elseif enemy then red else green)
         if self:ground() then
-            local sk=A[me.class].skills[4]
+            local sk=A.spec(me).skills[4]
             local info=if touch and os.clock()<msgEnd then msg else self.fireReason
-            help.Text=if info then info.." · máximo "..sk.range.." studs" else "Fuego · elegí el piso · alcance "..sk.range.." · radio "..sk.radius
+            help.Text=if info then info.." · máximo "..sk.range.." studs" else sk.name.." · elegí el piso · alcance "..sk.range.." · radio "..sk.radius
             if info then help.TextColor3=col(red) end
-        elseif self.armed then help.Text=A[me.class].skills[self.armed].name.." · elegí al rival"
+        elseif self.armed then help.Text=A.spec(me).skills[self.armed].name.." · elegí al rival"
         elseif me.wind or me.extract then help.Text=state;help.TextColor3=col(amber)
         elseif (me.interrupted or 0)>now then help.Text=state;help.TextColor3=col(red)
         elseif (me.missed or 0)>now then help.Text="Fuera de alcance o cobertura"

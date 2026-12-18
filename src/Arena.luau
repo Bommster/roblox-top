@@ -161,8 +161,34 @@ function A.stats(class,gear)
         power=math.min(.15,level("Weapon")*.03),life=level("Helmet")*3,armor=level("Armor")*.01,
         haste=level("Gloves")*.01,speed=level("Boots")*.2}
 end
+local function variant(class,name,desc)
+    local v=table.clone(A[class])
+    v.weapon=name;v.skills={}
+    for i,s in A[class].skills do v.skills[i]=table.clone(s) end
+    for _,d in A.items do if d.name==name then d.tip=desc end end
+    return v
+end
+A.Bow=variant("Gunslinger","Longbow","Más alcance, veneno y lluvia de flechas. Sin silencio.")
+A.Bow.hit,A.Bow.range,A.Bow.delay=15,33,1.02
+A.Bow.skills={
+    {name="Twin Arrow",wind=.47,time=7,range=34,damage=10,label="Doble",detail="Dos flechas de 10 con 0,2 s de intervalo."},
+    {name="Frost Arrow",wind=.5,time=9,range=32,damage=11,label="Hielo",detail="11 de daño. Frena un 48 % por 2 s."},
+    {name="Venom Shot",wind=.6,time=8,range=34,damage=8,label="Veneno",detail="8 de impacto y 5 por segundo durante 4 s."},
+    {name="Arrow Rain",ground=true,wind=.74,time=13,range=32,radius=7,duration=2.5,interval=.5,damage=7,burn=5,
+        label="Lluvia",detail="Al piso. Revela y daña por 2,5 s. Radio 7."}
+}
+local knives=variant("Corsair","Twin Daggers","Más rápidas y cortas. Alcance 5,1 y 0,49 s entre golpes.")
+knives.hit,knives.range,knives.delay=10,5.1,.49
+local storm=variant("Stormcaller","Storm Staff","Skyfall más potente y +2 de alcance básico. Básicos más débiles.")
+storm.range,storm.hit=26.7,14
+storm.skills[3].damage=36;storm.skills[3].detail="36 de daño. Suma 8 contra un rival lento."
+local sacred=variant("Tidekeeper","Sacred Staff","Cura y escudo reforzados a cambio de 2 de daño básico.")
+sacred.hit=11
+sacred.skills[1].detail="Cura 37. Shift + Q y clic cura 39 a otro."
+sacred.skills[2].detail="Escudo de 30 durante 4 s. Shift + W para darlo."
+A.variants={Longbow=A.Bow,["Twin Daggers"]=knives,["Storm Staff"]=storm,["Sacred Staff"]=sacred}
 function A.spec(p)
-    return A[p.class]
+    return (p.mods and A.variants[p.mods.weapon]) or A[p.class]
 end
 function A.price(id)
     return A.prices[A.items[id].rank]
@@ -198,8 +224,8 @@ function A.clear(x,z,r)
     return true
 end
 -- Measure the landing point, not the outer rim. A throw never orders a walk.
-function A.flaskSpot(px,pz,x,z)
-    local spell=A.Gunslinger.skills[4]
+function A.flaskSpot(px,pz,x,z,skill)
+    local spell=skill or A.Gunslinger.skills[4]
     if type(x)~="number" or type(z)~="number" or x~=x or z~=z then return false,"Posición inválida" end
     if A.dist(px-x,pz-z)>spell.range then return false,"Fuera de alcance" end
     if not A.clear(x,z,0) then return false,"Elegí piso libre" end

@@ -70,6 +70,11 @@ function Look.new(a,me)
     m.Parent=art
     local v={class=a.class,id=a.id,model=m,bits={},me=me,pos=V(a.x,0,a.z),yaw=0,swing=0,
         tint=if me then "53FFD8" else "FF6456",phase=(a.id%5)*0.8}
+    local mods=a.mods or {}
+    local weapon=mods.weapon
+    v.weapon,v.rank=weapon,mods.rank
+    v.style=if weapon=="Longbow" then "Bow" else a.class
+    local edge=if (mods.rank or 1)>1 then mods.hue else "CEE9F4"
     local function piece(size,frame,color,parent,sphere)
         local p=part(m,size,color,if sphere then Enum.PartType.Ball else nil)
         table.insert(v.bits,{part=p,frame=frame,limb=parent,color=p.Color})
@@ -77,7 +82,7 @@ function Look.new(a,me)
     end
     local mage=a.class=="Stormcaller"
     local staff=mage or a.class=="Tidekeeper"
-    local gem=if mage then "B18BFF" else "64FFE4"
+    local gem=if (mods.rank or 1)>1 then edge elseif weapon=="Sacred Staff" then "FFD378" elseif mage then "B18BFF" else "64FFE4"
     local coat=if dual then "1A727F" elseif mage then "443C92" elseif staff then "168A72" else "993838"
     piece(V(2,1.95,1.16),C(0,2.5,0),coat)
     piece(V(1.25,1.88,1.22),C(0,2.5,0),colors.sail)
@@ -101,19 +106,34 @@ function Look.new(a,me)
         if dual then
             piece(V(0.25,0.25,1.21),C(0,-1.1,-0.22),colors.leather,arm)
             piece(V(0.43,1.14,0.23),C(0,-1.13,-0.67),colors.brass,arm)
-            piece(V(0.27,0.5,2.55),C(0,-0.92,-2.03)*rot(10,0,0),"CEE9F4",arm)
-            piece(V(0.22,0.34,0.86),C(0,-0.54,-3.35)*rot(32,0,0),colors.sail,arm)
+            local short=weapon=="Twin Daggers"
+            piece(V(.27,.5,if short then 1.38 else 2.55),C(0,-.92,if short then -1.43 else -2.03)*rot(10,0,0),edge,arm)
+            piece(V(.22,.34,if short then .49 else .86),C(0,if short then -.75 else -.54,if short then -2.15 else -3.35)*rot(32,0,0),colors.sail,arm)
+        elseif weapon=="Longbow" and s==1 then
+            piece(V(.23,1.2,.28),C(0,-1,-.77),colors.leather,arm)
+            for _,sign in {-1,1} do
+                piece(V(.22,1.38,.26),C(0,-1+sign*1.12,-.57)*rot(sign*19,0,0),colors.brass,arm)
+                piece(V(.19,1.12,.21),C(0,-1+sign*2,-.03)*rot(sign*42,0,0),edge,arm)
+                piece(V(.047,2.68,.047),C(0,-1+sign*1.16,.88)*rot(-sign*24,0,0),colors.sail,arm)
+            end
+            piece(V(.085,.085,3.2),C(0,-1,-.26),colors.sail,arm)
+            piece(V(.21,.21,.46),C(0,-1,-1.87),edge,arm)
         elseif staff and s==1 then
             piece(V(.24,4.8,.24),C(0,0,-.42),colors.leather,arm)
             piece(V(.48,.4,.48),C(0,1.76,-.42),colors.brass,arm)
             piece(V(.85,1.15,.85),C(0,2.45,-.42),gem,arm,true)
-            for _,k in {-1,1} do
+            if weapon=="Storm Staff" or weapon=="Sacred Staff" then
+                for k=1,8 do
+                    local theta=math.pi*k/4
+                    piece(V(.72,.15,.21),C(.86*math.sin(theta),2.46+.86*math.cos(theta),-.42)*rot(0,0,-k*45),colors.brass,arm)
+                end
+            else for _,k in {-1,1} do
                 piece(V(.22,1.5,.25),C(k*.54,2.28,-.42)*rot(0,0,k*(if mage then -18 else 23)),colors.brass,arm)
-            end
+            end end
         elseif s==1 then
             piece(V(0.46,0.91,0.52),C(0,-1.11,-0.16)*rot(20,0,0),colors.leather,arm)
             piece(V(0.61,0.64,2.55),C(0,-0.62,-1.12),colors.navy,arm)
-            piece(V(0.74,0.75,0.46),C(0,-0.62,-2.35),colors.brass,arm)
+            piece(V(0.74,0.75,0.46),C(0,-0.62,-2.35),if mods.rank and mods.rank>1 then edge else colors.brass,arm)
             piece(V(0.21,0.4,0.25),C(0,-0.24,-0.35),colors.brass,arm)
         end
     end
@@ -164,7 +184,7 @@ function Look.step(v,a,target,t,dt,solar)
         v.yaw+=math.atan2(math.sin(yaw-v.yaw),math.cos(yaw-v.yaw))*(1-math.exp(-26*dt))
     end
     local stride=if a.moving then math.sin(t*15+v.phase) else 0
-    local twist,step,bob,rx,ry,rz,lx,ly,lz,hit=motion:pose(a.id,t,a.wind,a.class)
+    local twist,step,bob,rx,ry,rz,lx,ly,lz,hit=motion:pose(a.id,t,a.wind,v.style)
     local root=C(pos+V(0,0.39+math.abs(stride)*0.19+bob,0))*CFrame.Angles(0,v.yaw,0)*C(0,0,-step)
     local body=root*rot(0,twist,0)
     local limbs={
@@ -219,7 +239,7 @@ local lane=0
 function Look.action(e,actors,t)
     local attacker=actors[e.actor]
     if not attacker then return end
-    local delay=motion:push(e,attacker.class,t)
+    local delay=motion:push(e,attacker.style,t)
     if e.kind=="hit" then
         lane=lane%3+1
         local dx=(if e.u>=e.x then 1 else -1)*({1.6,3.65,2.45})[lane]
@@ -242,7 +262,7 @@ function Look.action(e,actors,t)
     end
 end
 function Look.zone(area)
-    local p=marker((area.radius or 6)*2,"FF5D15")
+    local p=marker((area.radius or 6)*2,if area.bow then "29C4CB" else "FF5D15")
     p.CFrame=C(area.x,0.52,area.z)*rot(0,0,90)
     p.Transparency=0.68
     return p

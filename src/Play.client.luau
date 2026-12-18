@@ -47,7 +47,7 @@ net.OnClientEvent:Connect(function(packet,msg)
         if a.id==packet.id then mine=a end
         if a.id==packet.target then target=a end
         local old=visual[a.id]
-        if old and old.class~=a.class then old.model:Destroy();visual[a.id]=nil end
+        if old and (old.class~=a.class or old.weapon~=(a.mods and a.mods.weapon) or old.rank~=(a.mods and a.mods.rank)) then old.model:Destroy();visual[a.id]=nil end
         if not visual[a.id] then visual[a.id]=Look.new(a,a.id==packet.id) end
         active[a.id]=true
     end
@@ -58,9 +58,9 @@ net.OnClientEvent:Connect(function(packet,msg)
         Look.action(event,visual,packet.t)
         if event.kind=="swing" and event.actor==packet.id then ui.hitAt=packet.t end
         if event.kind=="reveal" and event.actor==packet.id then ui:notify("¡Sigilo revelado!") end
-        if event.kind=="reveal" and event.other==packet.id then ui:notify("El fuego reveló tu posición") end
+        if event.kind=="reveal" and event.other==packet.id then ui:notify("Revelaron tu posición") end
         if event.kind=="skill" and event.actor==packet.id and mine then
-            ui:notify(A[mine.class].skills[event.n].name)
+            ui:notify(A.spec(mine).skills[event.n].name)
         end
         if event.kind=="kill" then
             local names={}
@@ -113,7 +113,7 @@ local function pointAt(pos,pad)
     if ui:ground() then
         local spot=floorPoint(pos)
         if not spot then return end
-        local ok,reason=A.flaskSpot(mine.x,mine.z,spot.X,spot.Z)
+        local ok,reason=A.flaskSpot(mine.x,mine.z,spot.X,spot.Z,A.spec(mine).skills[4])
         if not ok then ui:notify(reason);return end
         ui.armed=nil
         cmd:FireServer("flask",spot.X,spot.Z)
@@ -159,13 +159,13 @@ end
 local function fireGuide()
     ui.fireReason=nil
     if not ui.live or not ui:ground() then return nil end
-    local sk=A.Gunslinger.skills[4]
+    local sk=A.spec(mine).skills[4]
     local g={px=mine.x,pz=mine.z,range=sk.range,radius=sk.radius}
     if UIS.MouseEnabled then
         local spot=floorPoint(UIS:GetMouseLocation())
         if spot then
             g.x,g.z=spot.X,spot.Z
-            g.valid,ui.fireReason=A.flaskSpot(mine.x,mine.z,g.x,g.z)
+            g.valid,ui.fireReason=A.flaskSpot(mine.x,mine.z,g.x,g.z,sk)
         end
     end
     return g

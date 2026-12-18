@@ -6,7 +6,7 @@ local sin,cos,pi,abs=math.sin,math.cos,math.pi,math.abs
 local function unit(x) return math.clamp(x,0,1) end
 local function smooth(x) x=unit(x);return x*x*(3-2*x) end
 local ice,foam,fire,gold,violet,white="4AEFFF","99FFE1","FF643A","FFCA4A","C98BFF","FFFBDD"
-local tint={Corsair={foam,"59EAFF",ice,gold},Gunslinger={ice,violet,gold,fire},
+local tint={Bow={gold,ice,"8BFF62",foam},Corsair={foam,"59EAFF",ice,gold},Gunslinger={ice,violet,gold,fire},
     Stormcaller={ice,violet,"A4B4FF",foam},Tidekeeper={"64FFC2","71CCFF",gold,foam}}
 function Motion.new()
     return setmetatable({actions={},hurt={},traces={},hand={}},Motion)
@@ -71,6 +71,11 @@ function Motion:pose(id,t,wind,class)
             ry,ly=-58*stretch,(if i==2 then -15 else 58)*stretch
             rz,lz=26*stretch,-26*stretch
             bob=(if i==1 then -0.49 else -0.22)*stretch
+        elseif class=="Bow" then
+            twist=-32*stretch
+            rx,ry,rz=(if i==4 then 41 else 8)*stretch,19*stretch,5*stretch
+            lx,ly,lz=55*stretch,-50*stretch,-34*stretch
+            bob=-.23*stretch
         elseif class=="Gunslinger" then
             local throw=i==4
             twist=(if throw then -40 else 16)*stretch
@@ -120,6 +125,11 @@ function Motion:pose(id,t,wind,class)
             twist=(ry+ly)*0.33
             step=(if double then 1.18 else 0.92)*w+ (if double then 0.55*w2 else 0)
             bob=w*0.18
+        elseif a.class=="Bow" then
+            local aim=1-smooth(u/.4)
+            twist=-28*aim
+            rx,ry,rz=14*aim,17*aim,0
+            lx,ly,lz=52*aim,(-48+65*sin(pi*unit(u/.26)))*aim,-35*aim
         else
             local kick=sin(pi*unit((u-0.035)/0.23))
             local aim=1-smooth((u-0.18)/0.24)
@@ -193,6 +203,14 @@ function Motion:draw(t,actors,zones,line)
             end
         elseif v.kind=="kill" then
             burst(u,2,b,age/0.5,9,fire,14)
+        elseif v.class=="Bow" then
+            local k=unit(age/.18)
+            local xx,zz=x+(u-x)*k,z+(b-z)*k
+            local h=3+math.sin(k*pi)*(if skill==4 then 11 else 1.7)
+            if k<1 then
+                line(xx-3*v.dx,h,zz-3*v.dz,xx,h,zz,.2,hue,1)
+                line(xx,h,zz,xx+.65*v.dx,h,zz+.65*v.dz,.38,white,1)
+            else burst(u,2,b,(age-.18)/.33,3,hue,7) end
         elseif v.class=="Stormcaller" or v.class=="Tidekeeper" then
             local k=unit(age/0.49)
             local heal=v.class=="Tidekeeper" and (skill==1 or skill==2)
@@ -283,7 +301,7 @@ function Motion:draw(t,actors,zones,line)
         if p.wind then
             local w=p.wind
             local k=unit((t-w.start)/(w.finish-w.start))
-            local hue=tint[p.class][w.i]
+            local hue=tint[if p.mods and p.mods.weapon=="Longbow" then "Bow" else p.class][w.i]
             ring(x,0.87,z,3.45,"172B43",0.83,0,24,2*pi,0.32)
             if k>0 then ring(x,0.96,z,3.45,hue,1,-pi/2,24,k*2*pi,0.27) end
             for i=1,4 do
@@ -325,6 +343,17 @@ function Motion:draw(t,actors,zones,line)
     end
     for _,zone in zones do
         local x,z=zone.x,zone.z
+        if zone.bow then
+            ring(x,.9,z,7,foam,.8,t,28,pi*2,.23)
+            for i=1,18 do
+                local k=(i*.718+t*2.6)%1
+                local xx,zz=x+cos(i*2.4)*(i%6+1),z+sin(i*2.4)*(i%6+1)
+                local y=1+(1-k)*12
+                line(xx,y+2.3,zz+.65,xx,y,zz,.16,foam,.94)
+                line(xx,y,zz,xx,y-.48,zz-.12,.32,gold,.91)
+            end
+            continue
+        end
         ring(x,0.89,z,5.92,fire,0.85,t,28,pi*2,0.22)
         for i=1,16 do
             local k=(t*1.8+i*0.382)%1
@@ -337,7 +366,7 @@ end
 function Motion.world(t,loot,portal,line)
     for _,box in loot do
         local x,z=box.x,box.z
-        local hue=if box.item==6 then violet elseif box.item==3 then gold else ice
+        local hue=if box.hue then box.hue elseif box.item==6 then violet elseif box.item==3 then gold else ice
         line(x-1.55,1.43,z,x+1.55,1.43,z,1.98,"61362E",1)
         line(x-1.64,2.17,z,x+1.64,2.17,z,1.56,"AA582D",1)
         for _,sign in {-1,1} do

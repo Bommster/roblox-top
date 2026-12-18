@@ -73,9 +73,10 @@ function Sim:spawn(p)
     end
     p.x,p.z=best[1],best[2]
     p.dx,p.dz,p.fx,p.fz=0,0,if p.x>0 then -1 else 1,0
+    p.venom=nil
     p.interrupted=0
     p.wind,p.shield,p.ward,p.danger,p.extract,p.missed,p.found=nil,0,0,0,nil,0,0
-    p.max=A[p.class].hp+A.items[p.item].hp+(p.mods.life or 0)
+    p.max=A.spec(p).hp+A.items[p.item].hp+(p.mods.life or 0)
     p.hp,p.streak,p.target,p.dead=p.max,0,0,0
     p.locked=false
     p.aim,p.nextAim=nil,nil
@@ -280,7 +281,7 @@ function Sim:hit(p,q,dmg)
     if q.hp==0 then
         p.kills+=1
         -- Award on a lethal hit only, without reviving a dead damage source.
-        local recovery=A[p.class].recovery
+        local recovery=A.spec(p).recovery
         if recovery and p.hp>0 then p.hp=math.min(p.max,p.hp+recovery) end
         q.deaths+=1
         q.dead=self.time+3
@@ -298,13 +299,12 @@ function Sim:hit(p,q,dmg)
     end
 end
 -- Fire is an area test, independent of target selection or enemy visibility.
-local flask=A.Gunslinger.skills[4]
 function Sim:firePulse(area,owner,damage)
     local t=self.time
     for _,victim in self.people do
         if victim==owner or victim.hp<=0 or victim.safe>t then continue end
         if not damage and victim.hide<=t then continue end
-        if dist(victim,area)>flask.radius or not A.sight(area.x,area.z,victim.x,victim.z) then continue end
+        if dist(victim,area)>area.radius or not A.sight(area.x,area.z,victim.x,victim.z) then continue end
         if victim.hide>t then
             victim.hide=0
             self:emit("reveal",owner,victim)
@@ -324,7 +324,7 @@ local function interrupt(p,t)
 end
 function Sim:begin(p,i,q,x,z)
     local t=self.time
-    local sk=A[p.class].skills[i]
+    local sk=A.spec(p).skills[i]
     p.interrupted,p.missed=0,0
     p.wind={i=i,start=t,finish=t+sk.wind,id=if q then q.id else nil,x=x,z=z}
     p.cast,p.safe,p.moving=p.wind.finish,0,false
@@ -337,9 +337,9 @@ function Sim:throwFlask(p,x,z)
     if self.phase~="fight" then return false,"Esperá el inicio de la ronda" end
     if p.stun>t then return false,"Aturdido" end
     if p.mute>t then return false,"Silencio" end
-    if p.cd[4]>t then return false,"Fire Flask · recarga "..string.format("%.1f s",p.cd[4]-t) end
+    if p.cd[4]>t then return false,A.spec(p).skills[4].name.." · recarga "..string.format("%.1f s",p.cd[4]-t) end
     if p.wind or p.cast>t then return false,"Terminá el ataque anterior" end
-    local ok,reason=A.flaskSpot(p.x,p.z,x,z)
+    local ok,reason=A.flaskSpot(p.x,p.z,x,z,A.spec(p).skills[4])
     if not ok then return false,reason end
     if A.dist(x-p.x,z-p.z)>0.001 then p.fx,p.fz=x-p.x,z-p.z end
     return self:begin(p,4,nil,x,z)
@@ -347,7 +347,7 @@ end
 function Sim:skill(p,i,q)
     local t=self.time
     if self.phase~="fight" or p.hp<=0 or p.stun>t or p.mute>t or p.wind or p.cast>t or p.cd[i]>t then return false end
-    local skill=A[p.class].skills[i]
+    local skill=A.spec(p).skills[i]
     if skill.ground then return false end
     if skill.range or (skill.aid and q) then
         if not self:visible(p,q) or q.safe>t or dist(p,q)>(skill.range or skill.aid) or not A.sight(p.x,p.z,q.x,q.z) then return false end
@@ -358,7 +358,7 @@ end
 function Sim:release(p)
     local t,w=self.time,p.wind
     local i,q=w.i,self.people[w.id]
-    local skill=A[p.class].skills[i]
+    local skill=A.spec(p).skills[i]
     p.wind=nil
     -- A small margin avoids breaking contact on a single network tick.
     if w.id then
@@ -370,11 +370,12 @@ function Sim:release(p)
     end
     p.cd[i],p.cast=t+skill.time,t+0.12
     if skill.ground then
-        local zone={x=w.x,z=w.z,owner=p.id,radius=flask.radius,nextTick=t+flask.interval,
-            expiry=t+flask.duration,remaining=flask.duration/flask.interval}
+        local zone={x=w.x,z=w.z,owner=p.id,radius=skill.radius,nextTick=t+skill.interval,
+            bow=A.spec(p)==A.Bow,interval=skill.interval,burn=skill.burn,
+            expiry=t+skill.duration,remaining=skill.duration/skill.interval}
         table.insert(self.zones,zone)
         self:emit("skill",p,nil,i,zone)
-        self:firePulse(zone,p,flask.damage)
+        self:firePulse(zone,p,skill.damage)
         return
     end
     self:emit("skill",p,q,i)
@@ -392,6 +393,10 @@ function Sim:release(p)
             p.cast=t+0.24
         elseif i==3 and p.rage>t then bonus=skill.bonus
         elseif i==4 then p.rage=t+skill.duration end
+    elseif A.spec(p)==A.Bow then
+        if i==1 then p.second={victim=q,t=t+.2,bow=true};p.cast=t+.27
+        elseif i==2 then q.slow=t+2
+        elseif i==3 then q.venom={owner=p.id,next=t+1,left=4} end
     elseif p.class=="Gunslinger" then
         if i==1 then q.slow=t+2
         elseif i==2 then q.mute=t+1.6;interrupt(q,t) end
@@ -414,8 +419,9 @@ function Sim:release(p)
         end
     elseif p.class=="Tidekeeper" then
         local ally=q or p
-        if i==1 then ally.hp=math.min(ally.max,ally.hp+(if ally==p then 32 else 34))
-        elseif i==2 then ally.ward=t+4;ally.shield=25
+        local aid=if p.mods.weapon=="Sacred Staff" then 5 else 0
+        if i==1 then ally.hp=math.min(ally.max,ally.hp+aid+(if ally==p then 32 else 34))
+        elseif i==2 then ally.ward=t+4;ally.shield=25+aid
         elseif i==3 then
             q.slow=t+1.6
             if A.execute(q) then bonus=20 end
@@ -426,9 +432,9 @@ end
 -- A confirmed cast has its own target. Only explicit attack orders enable basics.
 function Sim:request(p,i,id)
     local t=self.time
-    local sk=A[p.class].skills[i]
+    local sk=A.spec(p).skills[i]
     if p.wind and p.wind.i==i then return false,"Ya estás preparando "..sk.name end
-    if sk.ground then return false,"Fire Flask necesita un punto en el piso" end
+    if sk.ground then return false,sk.name.." necesita un punto en el piso" end
     if self.phase~="fight" then return false,"Esperá el inicio de la ronda" end
     if p.stun>t+0.25 then return false,"Aturdido · "..string.format("%.1f s",p.stun-t) end
     if p.mute>t+0.25 then return false,"Silencio · "..string.format("%.1f s",p.mute-t) end
@@ -470,8 +476,8 @@ function Sim:pursue(p)
     end
     local q=if p.aim then self.people[p.aim] elseif p.follow then self:target(p) else nil
     if not q or p.wind then return end
-    local sk=A[p.class].skills[p.pending]
-    local range=if p.aim then sk.range or sk.aid else A[p.class].range
+    local sk=A.spec(p).skills[p.pending]
+    local range=if p.aim then sk.range or sk.aid else A.spec(p).range
     if dist(p,q)<=range-0.65 and A.sight(p.x,p.z,q.x,q.z) then
         p.path={}
         p.routeAt=0
@@ -482,7 +488,7 @@ function Sim:pursue(p)
 end
 
 function Sim:basic(p)
-    local t,base=self.time,A[p.class]
+    local t,base=self.time,A.spec(p)
     local q=self:target(p)
     if p.wind or not q or dist(p,q)>base.range or not A.sight(p.x,p.z,q.x,q.z) then return end
     p.fx,p.fz=q.x-p.x,q.z-p.z
@@ -562,10 +568,21 @@ function Sim:advance(p,dt)
         if t>=p.dead then self:spawn(p);p.locked=false end
         return
     end
+    if p.venom and t>=p.venom.next then
+        local v=p.venom
+        v.next+=1;v.left-=1
+        local archer=self.people[v.owner]
+        if not archer or archer.out or v.left==0 then p.venom=nil end
+        if archer and not archer.out then
+            self:hit(archer,p,5)
+            if p.hp<=0 then return end
+        end
+    end
     if p.second and t>=p.second.t then
-        local q=p.second.victim
+        local q,bow=p.second.victim,p.second.bow
         p.second=nil
-        if self.people[q.id]==q and self:visible(p,q) and dist(p,q)<9 and A.sight(p.x,p.z,q.x,q.z) then
+        if self.people[q.id]==q and self:visible(p,q) and dist(p,q)<(if bow then 36 else 9) and A.sight(p.x,p.z,q.x,q.z) then
+            if bow then self:emit("swing",p,q,0) end
             self:hit(p,q,10)
         end
     end
@@ -581,7 +598,7 @@ function Sim:advance(p,dt)
     if p.id<=0 and p.brain<=t then self:think(p) end
     if p.wind then return end
     local dx,dz=p.dx,p.dz
-    local base=A[p.class]
+    local base=A.spec(p)
     local delta=(base.speed+A.items[p.item].speed+(p.mods.speed or 0))*dt*(if p.slow>t then 0.52 else 1)*(if p.rage>t then base.skills[4].haste or 1 else 1)
     if #p.path>0 then
         local goal=p.path[1]
@@ -655,10 +672,10 @@ function Sim:step(dt)
         if not owner or owner.out then table.remove(self.zones,i);continue end
         local burn=area.remaining>0 and t+1e-7>=area.nextTick
         if burn then
-            area.nextTick+=flask.interval
+            area.nextTick+=area.interval
             area.remaining-=1
         end
-        self:firePulse(area,owner,if burn then flask.burn else nil)
+        self:firePulse(area,owner,if burn then area.burn else nil)
         if t+1e-7>=area.expiry then table.remove(self.zones,i) end
     end
     for _,p in self.people do self:advance(p,dt) end
