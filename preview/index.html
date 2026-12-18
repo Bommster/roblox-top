@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Duelo en el puerto · Práctica local</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#1a5461;color:#fff1d1;font:15px "Segoe UI",sans-serif;overflow:hidden;user-select:none;touch-action:none}canvas{display:block}button{font:inherit;border:0;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid white}button:hover{filter:brightness(1.14)}
+#menu,#finish{position:absolute;inset:0;background:linear-gradient(90deg,#031927a8,transparent);display:flex;align-items:center;padding:5vw;z-index:3} [hidden]{display:none!important}
+.sheet,#stats,#skills,#banner{background:#0b1c2af7;box-shadow:0 18px 48px #0e203647;border:1px solid #ffffff21;border-radius:18px}
+.sheet{width:min(460px,94vw);padding:27px 30px;max-height:96vh;overflow:auto;touch-action:pan-y}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.19em;color:#76e8cb;display:flex;align-items:center;gap:10px}
+h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;margin:12px 0 6px;line-height:1.03}p{color:#bbced4;line-height:1.45;margin:8px 0 21px}
+.row{display:flex;gap:9px;margin:8px 0 15px}button{background:#203646;border-radius:10px;padding:12px;flex:1;font-weight:700}button small{display:block;font-weight:500;font-size:12px;opacity:.85;margin-top:3px}button.on{background:#76e8cb;color:#0b2630}
+#description{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 22px}#description div{font-size:13px;font-weight:650;display:flex;align-items:center;gap:7px}kbd{background:#25394a;border-radius:5px;padding:3px 6px;color:#ffd487;font:700 12px Consolas}
+#start,#replay{background:#ffc571;color:#112131;width:100%;font-size:17px;padding:14px}#start:disabled{opacity:.5}
+#hud,#labels{position:absolute;inset:0;pointer-events:none}#stats,#skills,#banner,#hint{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px}
+#stats{top:14px;width:min(94%,600px);padding:12px 20px}#stats>div:not(#timer){flex:1;min-width:0}#stats b{font-size:15px}#stats span{float:right;color:#bcd2d9;font-size:13px}
+.meter{height:7px;margin:6px 0;border-radius:6px;overflow:hidden;background:#314657}.meter div{height:100%;background:#76e8cb}#botLife{background:#ff8877}
+#timer{font-weight:800;text-align:center;font-size:26px;color:#ffcf7c;font-variant-numeric:tabular-nums}#stats small{font-size:12px;color:#c8d2d9}
+#skills{bottom:14px;pointer-events:auto;gap:6px;padding:8px;max-width:98vw}
+#skills button{font-size:13px;min-width:92px;height:66px;padding:6px}#skills b{display:block;font-size:18px;color:#78ebd1;margin-bottom:4px}#skills .cool{opacity:.65}
+#hint{bottom:102px;padding:6px 14px;white-space:nowrap;background:#10283bdc;border-radius:20px;font-size:13px}
+#banner{top:38%;padding:14px 26px;font-size:24px;font-weight:700;color:#ffd787;white-space:nowrap}
+.tag,.damage{position:absolute;transform:translate(-50%,-50%);text-shadow:1px 1px 3px #0a1a2b,-1px -1px 2px #091827;color:#fff;font:bold 14px "Segoe UI";white-space:nowrap}
+.damage{font-size:24px;color:#ffdf7d}#labels{overflow:hidden}#finish{justify-content:center;background:#01223170}#finish h1{font-size:32px}#controls{margin:15px 0 0;font-size:12px;text-align:center}
+@media(max-width:650px),(max-height:520px){#menu{padding:2vw;justify-content:center}.sheet{padding:18px}#skills{width:96%;bottom:4px;padding:4px}#skills button{min-width:0;font-size:11px;height:53px;padding:0}#hint{bottom:72px;font-size:11px}#stats{top:5px;padding:6px 12px;gap:8px}#stats span,#stats small{font-size:10px}#timer{font-size:20px}#stats b{font-size:12px}#banner{font-size:17px}}
+#chart{position:absolute;right:14px;top:14px;width:152px;height:112px;border-radius:13px;border:8px solid #102132;background:#2c4956;pointer-events:auto}
+@media(max-width:975px){#chart{width:107px;height:81px;top:105px;right:7px;border-width:5px}}
+@media(max-width:650px),(max-height:520px){#chart{width:86px;height:65px;top:78px;right:7px;border-width:4px}}
+</style>
+<body>
+<div id="labels"><div class="tag" id="tag1"></div><div class="tag" id="tag0"></div></div>
+<section id="menu">
+<div class="sheet">
+<div class="eyebrow">✦ &nbsp; PRÁCTICA LOCAL &nbsp; / &nbsp; 5 MIN</div>
+<h1>Duelo en el puerto</h1>
+<p>Enfrentate a Rook. Cada eliminación suma un punto. Elegí tus armas y un accesorio para la ronda.</p>
+<div class="row" id="classes"><button class="on">Corsair<small>Twin Sabers</small></button><button>Gunslinger<small>Flintlock</small></button></div>
+<div id="description"></div>
+<div class="eyebrow">ACCESORIO INICIAL</div>
+<div class="row" id="items"><button class="on">Iron Charm<small>+25 de vida</small></button><button>Wind Charm<small>+2 de velocidad</small></button></div>
+<button id="start" disabled>Preparando el puerto…</button>
+<p id="controls">WASD o clic para moverte · T o clic en el rival para apuntar<br>Q E R F para habilidades · X para soltar el objetivo</p>
+</div>
+</section>
+<section id="hud" hidden>
+<canvas id="chart" width="272" height="192" aria-label="Mapa del puerto"></canvas>
+<div id="stats"><div><b>Vos</b><span id="hp"></span><div class="meter"><div id="life"></div></div><small id="me"></small></div><div id="timer">05:00</div><div><b>Rook</b><span id="botHp"></span><div class="meter"><div id="botLife"></div></div><small id="bot"></small></div></div>
+<div id="banner"></div><div id="hint"></div>
+<div id="skills"><button></button><button></button><button></button><button></button><button id="lock"><b>T</b>Objetivo</button></div>
+</section>
+<section id="finish" hidden><div class="sheet"><div class="eyebrow">FIN DE LA RONDA</div><h1 id="result"></h1><p id="score"></p><button id="replay">Volver a elegir clase</button></div></section>
+<!--SCRIPT-->
+</body></html>

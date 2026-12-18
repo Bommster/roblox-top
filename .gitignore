@@ -1,6 +1,7 @@
 tools/
 build/
 *.rbxl
+!Roblox TOP.rbxl
 *.rbxlx
 *.rbxl.lock
 *.rbxlx.lock
@@ -11,3 +12,4 @@ build/
 .DS_Store
 Thumbs.db
 .vscode/
+node_modules/

@@ -75,6 +75,7 @@ function Sim:spawn(p)
     p.dx,p.dz,p.fx,p.fz=0,0,if p.x>0 then -1 else 1,0
     p.max=A[p.class].hp+A.items[p.item].hp
     p.hp,p.streak,p.target,p.dead=p.max,0,0,0
+    p.locked=false
     p.attack,p.cast,p.brain=0,0,self.time+0.3
     p.hide,p.rage,p.slow,p.stun,p.mute=0,0,0,0,0
     p.safe=if self.phase=="fight" then self.time+2 else 0
@@ -95,10 +96,15 @@ function Sim:restart()
     local order={}
     for id in self.people do table.insert(order,id) end
     table.sort(order,function(a,b) return a>b end)
-    for _,id in order do
+    for i,id in order do
         local p=self.people[id]
         p.kills,p.deaths=0,0
         self:spawn(p)
+        -- Start the first duel at opposite ends of the same clear lane.
+        if i<=2 then
+            p.x,p.z=A.spawns[i][1],A.spawns[i][2]
+            p.fx=if p.x>0 then -1 else 1
+        end
     end
 end
 function Sim:reconcile()
@@ -215,6 +221,7 @@ function Sim:command(id,op,x,z)
     elseif op=="skill" and bounded(x) and x>=1 and x<=4 and x%1==0 then
         return self:skill(p,x)
     end
+    return nil
 end
 function Sim:think(p)
     local q=self:nearest(p)

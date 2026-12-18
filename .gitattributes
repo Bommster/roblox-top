@@ -2,3 +2,5 @@
 *.cmd text eol=crlf
 *.png binary
 *.rbxm binary
+*.rbxl binary
+Practica.html -text -diff linguist-generated=true
