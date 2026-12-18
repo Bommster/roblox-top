@@ -75,7 +75,7 @@ function Sim:spawn(p)
     p.dx,p.dz,p.fx,p.fz=0,0,if p.x>0 then -1 else 1,0
     p.interrupted=0
     p.wind,p.shield,p.ward,p.danger,p.extract,p.missed,p.found=nil,0,0,0,nil,0,0
-    p.max=A[p.class].hp+A.items[p.item].hp
+    p.max=A[p.class].hp+A.items[p.item].hp+(p.mods.life or 0)
     p.hp,p.streak,p.target,p.dead=p.max,0,0,0
     p.locked=false
     p.aim,p.nextAim=nil,nil
@@ -85,8 +85,8 @@ function Sim:spawn(p)
     p.safe=if self.phase=="fight" then self.time+2 else 0
     p.cd,p.path,p.moving={0,0,0,0},{},false
 end
-function Sim:add(id,name,class,item)
-    local p={id=id,name=name,class=class,item=item,kills=0,deaths=0,hp=0,bag={}}
+function Sim:add(id,name,class,item,gear)
+    local p={id=id,name=name,class=class,item=item,mods=A.stats(class,gear),kills=0,deaths=0,hp=0,bag={}}
     self.people[id]=p
     self:spawn(p)
     return p
@@ -97,6 +97,7 @@ function Sim:restart()
     self.portal,self.loot=nil,{}
     for _,site in A.chests do table.insert(self.loot,{x=site[1],z=site[2],item=site[3]}) end
     self.phase="ready"
+    self.filled=false
     self.untilTime=self.time+A.readyTime
     self.zones,self.events,self.result={},{},''
     for _,p in self.people do p.hp=0 end
@@ -114,13 +115,22 @@ function Sim:restart()
         end
     end
 end
+-- Additional chests roll once per round on the authoritative host.
+function Sim:treasure()
+    if self.treasureRound==self.round then return end
+    self.treasureRound=self.round
+    for _,site in {{-30,-9},{30,9},{-15,31},{15,-31},{-5,12},{5,-12}} do
+        local item=A.drop(math.random(100),math.random(#A.kits))
+        table.insert(self.loot,{x=site[1],z=site[2],item=item,hue=A.items[item].hue})
+    end
+end
 function Sim:reconcile()
     local count,solo=0,nil
-    for id,p in self.people do if id~=0 then count+=1;solo=p end end
+    for id,p in self.people do if id>0 then count+=1;solo=p end end
     if count==0 then
         self.people={};self.phase="waiting";self.zones={};self.practice=false
         self.events={};self.result="";self.closed=false;self.portal=nil;self.loot={}
-    elseif self.phase=="results" or self.closed then return
+    elseif self.phase=="results" or self.closed or self.filled then return
     elseif count==1 then
         self.practice=true
         self.people[0]=nil
@@ -144,13 +154,14 @@ function Sim:reconcile()
         end
     end
 end
-function Sim:join(id,name,class,item)
+function Sim:join(id,name,class,item,gear)
+    if self.filled and self.phase~="results" then return false end
     if id==0 or not A.validGear(class,item) then return false end
     if self.phase=="results" then
-        self.people={};self.phase="waiting";self.practice=false;self.closed=false
+        self.people={};self.phase="waiting";self.filled=false;self.practice=false;self.closed=false
     end
     if self.people[id] or self.closed then return false end
-    self:add(id,name,class,item)
+    self:add(id,name,class,item,gear)
     self:reconcile()
     return true
 end
@@ -165,6 +176,19 @@ local function dropTarget(people,id)
     end
 end
 -- A portal belongs to the match. The test shortcut uses a nearby open tile.
+function Sim:fill()
+    self.people[0]=nil
+    local n=0
+    for _ in self.people do n+=1 end
+    for i=n+1,5 do
+        local class=A.classes[(self.round+i-2)%#A.classes+1]
+        self:add(-i,({"Kai","Reef","Mar","Sol","Ash"})[i].." · IA",class,1)
+    end
+    self.practice=false
+    self:restart()
+    self.filled=true
+    self:treasure()
+end
 function Sim:openPortal(p)
     if self.phase~="fight" then return false,"Esperá el inicio de la ronda" end
     if self.portal then return true end
@@ -187,7 +211,7 @@ function Sim:openPortal(p)
 end
 function Sim:bank(p,success)
     local eliminated=A.livesLeft(p)==0
-    if p.out or (p.id==0 and not eliminated) then return end
+    if p.out or (p.id<=0 and not eliminated) then return end
     self.closed=true
     p.receipt={won=success,eliminated=eliminated,items=if success then table.clone(p.bag) else {},kills=p.kills,
         lost=if success then 0 else #p.bag,deaths=p.deaths}
@@ -200,7 +224,7 @@ function Sim:bank(p,success)
     -- The step removes abandoned zones after all damage has resolved.
 end
 function Sim:collect(p)
-    if p.id==0 or p.hp<=0 then return end
+    if p.id<=0 or p.hp<=0 then return end
     for i=#self.loot,1,-1 do
         local box=self.loot[i]
         if dist(p,box)<=3.5 and A.sight(p.x,p.z,box.x,box.z) then
@@ -242,6 +266,7 @@ function Sim:target(p)
 end
 function Sim:hit(p,q,dmg)
     if q.hp<=0 or q.safe>self.time or p==q then return end
+    dmg=math.max(1,math.floor(dmg*(1+(p.mods.power or 0))*(1-(q.mods.armor or 0))+.5))
     q.danger,q.extract=self.time+0.55,nil
     if q.ward>self.time then
         local absorbed=math.min(q.shield,dmg)
@@ -518,6 +543,13 @@ function Sim:think(p)
         if d<7 then
             if not self:skill(p,2,q) then self:skill(p,4) end
         elseif d<20 then self:skill(p,3,q) end
+    elseif p.class=="Tidekeeper" then
+        if p.hp<=p.max-32 and self:skill(p,1) then return end
+        if d<24 and p.hp<p.max and self:skill(p,2) then return end
+        if not self:skill(p,3,q) and d<19 then self:skill(p,4) end
+    elseif p.class=="Stormcaller" then
+        if d<10 and self:skill(p,4) then return end
+        if not self:skill(p,1,q) and not self:skill(p,3,q) then self:skill(p,2,q) end
     elseif d<29 then
         if not self:skill(p,1,q) and d<22 then self:skill(p,3,q) end
     end
@@ -543,14 +575,14 @@ function Sim:advance(p,dt)
         else return end
     end
     if p.stun>t then return end
-    if p.id~=0 then
+    if p.id>0 then
         if p.follow or p.pending then self:pursue(p) end
     end
-    if p.id==0 and p.brain<=t then self:think(p) end
+    if p.id<=0 and p.brain<=t then self:think(p) end
     if p.wind then return end
     local dx,dz=p.dx,p.dz
     local base=A[p.class]
-    local delta=(base.speed+A.items[p.item].speed)*dt*(if p.slow>t then 0.52 else 1)*(if p.rage>t then base.skills[4].haste or 1 else 1)
+    local delta=(base.speed+A.items[p.item].speed+(p.mods.speed or 0))*dt*(if p.slow>t then 0.52 else 1)*(if p.rage>t then base.skills[4].haste or 1 else 1)
     if #p.path>0 then
         local goal=p.path[1]
         dx,dz=goal.x-p.x,goal.z-p.z
@@ -584,7 +616,7 @@ function Sim:checkEnd()
     for _,p in self.people do
         if not p.out then
             remaining+=1
-            if p.id~=0 then humans+=1 end
+            if p.id>0 then humans+=1 end
         elseif p.receipt and p.receipt.won then extracted=true end
     end
     if humans>0 then

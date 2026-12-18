@@ -67,6 +67,7 @@
         "Look": {
           "$path": "src/Look.luau"
         },
+        "Dock": {"$path": "src/Dock.luau"},
         "HUD": {
           "$path": "src/HUD.luau"
         }

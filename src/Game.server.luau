@@ -20,6 +20,28 @@ if game.GameId~=0 then
     end)
     if ok then store=db end
 end
+local queueEnd=nil
+local function docked(u)
+    local p=match.people[u.id]
+    return not p or p.out
+end
+local function queueSize()
+    local n=0
+    for _,u in users do if u.queued then n+=1 end end
+    return n
+end
+local function free()
+    return match.phase=="waiting" or match.phase=="results"
+end
+local function embark(player,u)
+    local p=u.profile
+    if match:join(u.id,player.DisplayName,p.class,p.item,A.loadout(p,p.class)) then
+        match:treasure()
+        u.changed=true
+        return true
+    end
+    return false
+end
 local writes=0
 local function save(user)
     if not user.online then return end
@@ -49,7 +71,7 @@ local function save(user)
 end
 local function settle(user)
     local p=match.people[user.id]
-    if p and Inventory.settle(user.profile,p) then user.changed=false;save(user) end
+    if p and Inventory.settle(user.profile,p,A) then user.changed=false;save(user) end
 end
 local function finish(user)
     settle(user)
@@ -63,13 +85,13 @@ end)
 local function connect(player)
     if users[player] then return end
     serial+=1
-    local user={id=serial,budget=30,last=0,ui=false,profile=Inventory.read(A),key="u"..player.UserId}
+    local user={id=serial,budget=30,last=0,ui=false,profile=Inventory.read(A,nil,"u"..player.UserId),key="u"..player.UserId}
     users[player]=user
     if store and player.UserId>0 then
         user.loading=true
         task.spawn(function()
             local ok,data=pcall(function() return store:GetAsync(user.key) end)
-            if ok then user.profile=Inventory.read(A,data);user.online=true end
+            if ok then user.profile=Inventory.read(A,data,user.key);user.online=true end
             user.loading=false
         end)
     end
@@ -80,6 +102,20 @@ Players.PlayerRemoving:Connect(function(player)
     local state=users[player]
     if state then finish(state);match:remove(state.id);users[player]=nil end
 end)
+local function launch()
+    if not queueEnd then return end
+    if queueSize()==0 then queueEnd=nil;return end
+    if not free() or (match.time<queueEnd and queueSize()<5) then return end
+    for _,u in users do settle(u) end
+    for pl,u in users do
+        if u.queued then
+            u.queued=nil
+            assert(embark(pl,u))
+        end
+    end
+    match:fill()
+    queueEnd=nil
+end
 cmd.OnServerEvent:Connect(function(player,op,x,z)
     local user=users[player]
     if not user or type(op)~="string" then return end
@@ -90,15 +126,21 @@ cmd.OnServerEvent:Connect(function(player,op,x,z)
     if user.budget<cost then return end
     user.budget-=cost
     if op=="hello" then user.ui=true
+    elseif op=="equip" then
+        if docked(user) and not user.loading and Inventory.select(A,user.profile,x,z) then user.changed=true end
+    elseif op=="queue" then
+        if not docked(user) or user.loading then return end
+        if user.queued then user.queued=nil
+        elseif queueSize()<5 then
+            user.queued=true
+            queueEnd=queueEnd or (match.time+15)
+        end
     elseif op=="join" then
         user.ui=true
-        if not user.loading and A.validGear(x,z) and table.find(user.profile.owned,z) then
-            if match.phase=="results" then for _,u in users do settle(u) end end
-            if match:join(user.id,player.DisplayName,x,z) then
-                user.profile.class,user.profile.item=x,z
-                user.changed=true
-            end
-        end
+        if user.loading or user.queued or not docked(user) or queueSize()>0 then return end
+        if not free() and (match.closed or match.filled) then return end
+        if match.phase=="results" then for _,u in users do settle(u) end end
+        if x==nil or Inventory.accessory(A,user.profile,x,z) then embark(player,user) end
     elseif op=="portal" then
         if sandbox then match:command(user.id,"portal") end
     elseif op=="skill" or op=="focus" or op=="flask" then
@@ -109,13 +151,14 @@ end)
 
 local function send()
     local t=match.time
+    launch()
     local states={}
     for id,p in match.people do
-        states[id]={id=id,name=p.name,class=p.class,x=p.x,z=p.z,fx=p.fx,fz=p.fz,hp=p.hp,max=p.max,
+        states[id]={mods=p.mods,id=id,name=p.name,class=p.class,x=p.x,z=p.z,fx=p.fx,fz=p.fz,hp=p.hp,max=p.max,
             kills=p.kills,deaths=p.deaths,lives=A.livesLeft(p),dead=p.dead,moving=p.moving,safe=p.safe,stun=p.stun,
             rage=p.rage,hide=p.hide,wind=p.wind,shield=p.shield,ward=p.ward,extract=p.extract,out=p.out,missed=p.missed,interrupted=p.interrupted,mute=p.mute,slow=p.slow}
     end
-    local ending=match.closed
+    local ending=match.closed or match.filled
     for player,user in users do
         settle(user)
         if not user.ui then continue end
@@ -131,7 +174,9 @@ local function send()
         end
         out:FireClient(player,{id=user.id,phase=match.phase,practice=match.practice,t=t,
             finish=match.untilTime,round=match.round,actors=list,fx=events,zones=match.zones,
-            profile=user.profile,loading=user.loading,sandbox=sandbox,
+            profile=if docked(user) then user.profile else nil,
+            queued=user.queued,waiting=queueSize(),queueEnd=queueEnd,arenaBusy=not free(),
+            loading=user.loading,sandbox=sandbox,
             storage=if user.loading then "Cargando…" elseif user.failed then "Error al guardar" elseif user.saving then "Guardando…" elseif user.online then "Guardado en Roblox" else "Solo esta sesión",
             docked=not p or p.out,wait=ending and (not p or p.out) and match.phase~="results",portal=match.portal,
             loot=match.loot,bag=p and p.bag,found=p and p.found,

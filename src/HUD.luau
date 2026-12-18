@@ -1,5 +1,7 @@
 -- All UI uses device-safe insets, logical pixels and responsive scale.
 local HUD={}
+local Dock=require(script.Parent:WaitForChild("Dock"))
+local Look=require(script.Parent:WaitForChild("Look"))
 local A=require(game:GetService("ReplicatedStorage"):WaitForChild("Arena"))
 local col=Color3.fromHex
 local navy,card,ink,soft,green,amber,red="0D1C29","192D3B","FFF2D7","AFBFCA","74E4C6","FFD080","FF846D"
@@ -185,66 +187,10 @@ function HUD.new(player,cmd,touch)
     end
     local shade=panel(root,0,0,1,1,"061625")
     shade.Size=root.Size;shade.BackgroundTransparency=0.32
-    local menu=panel(shade,0,0,692,524,navy,16)
+    local menu=panel(shade,0,0,1040,634,navy,16)
     align(menu,0.5,0.5,0,0)
     local menuScale=scale(menu)
-    text(menu,25,14,375,20,"MUELLE   /   5 MIN   ·   "..A.lives.." VIDAS",12,green,bold)
-    local saved=text(menu,403,14,262,20,"",12,soft)
-    saved.TextXAlignment=Enum.TextXAlignment.Right
-    local summary=panel(menu,24,44,644,62,card,10)
-    local title=text(summary,15,5,610,27,"Tu próxima incursión",19,ink,black)
-    local haul=text(summary,15,32,615,23,"Recogé cofres y salí por el portal para guardar el botín.",13,soft)
-    local chosen,token="Corsair",1
-    local choices,gear={},{}
-    local moveNames,descs={},{}
-    local owned={1,2}
-    local initialized=false
-    local function selectStyle(b,active)
-        b.BackgroundColor3=col(if active then green else card)
-        b.TextColor3=col(if active then navy else ink)
-    end
-    local stat=text(menu,24,116,644,22,"",14,green,bold)
-    local function refresh()
-        local c=A[chosen]
-        stat.Text=chosen.."   /   "..c.weapon.."     ·     "..(c.hp+A.items[token].hp).." vida    ·    "..(c.speed+A.items[token].speed).." velocidad"
-            ..(if c.recovery then "    ·    +"..c.recovery.." vida por baja" else "")
-        for i,b in choices do selectStyle(b,chosen==A.classes[i]) end
-        for i,b in gear do
-            local ok=table.find(owned,i)
-            selectStyle(b,token==i)
-            local item=A.items[i]
-            b.Text=item.name.."\n"..(if ok then item.bonus else item.tier.."  ·  sin extraer")
-            if not ok then b.TextColor3=col(soft);b.BackgroundColor3=col("132431")
-            elseif token~=i and item.hue then b.TextColor3=col(item.hue) end
-        end
-        for i,sk in c.skills do
-            moveNames[i].Text=keys[i].." / "..i.."   "..sk.name.."   ·   "..string.format("%.2f s",sk.wind)
-            descs[i].Text=sk.detail
-        end
-    end
-    for i,name in A.classes do
-        choices[i]=button(menu,24+(i-1)*163,145,155,36,name,function()
-            chosen=name;refresh()
-        end)
-        choices[i].TextSize=15
-        moveNames[i]=text(menu,26,188+(i-1)*24,210,24,"",13,amber,bold)
-        descs[i]=text(menu,237,188+(i-1)*24,437,24,"",13,soft)
-    end
-    text(menu,24,292,635,22,"INVENTARIO    /    EQUIPÁ UN ACCESORIO     ·     TU EQUIPO QUEDA PROTEGIDO",12,green,bold)
-    for i in A.items do
-        gear[i]=button(menu,24+((i-1)%3)*217,320+math.floor((i-1)/3)*53,210,47,"",function()
-            if table.find(owned,i) then token=i;refresh() end
-        end)
-        gear[i].TextSize=13
-    end
-    local enter=button(menu,24,434,644,46,"Entrar al puerto",function()
-        if self.packet and (self.packet.wait or self.packet.loading) then return end
-        cmd:FireServer("join",chosen,token)
-        self.open=false
-    end)
-    enter.BackgroundColor3=col(amber);enter.TextColor3=col(navy)
-    local foot=center(text(menu,8,486,676,24,"",12,soft))
-    refresh()
+    local drawDock=Dock(menu,A,Look,cmd,panel,text,button,center)
     local cargo=panel(hud,0,0,197,88,navy,10)
     local cargoScale=scale(cargo)
     local bagText=text(cargo,10,5,178,18,"",12,amber,bold)
@@ -266,7 +212,7 @@ function HUD.new(player,cmd,touch)
         topScale.Scale=math.clamp(math.min((w-14)/596,h/420),0.35,1.17)
         chartScale.Scale=math.clamp(math.min(w/950,h/610),0.56,1.1)
         align(chart,1,0,-10,if w>1060 then 10 else math.floor(69*topScale.Scale)+17)
-        menuScale.Scale=math.clamp(math.min((w-16)/692,(h-18)/524),0.36,1.25)
+        menuScale.Scale=math.clamp(math.min((w-16)/1040,(h-18)/634),0.2,1.25)
         cargoScale.Scale=math.clamp(math.min(w/940,h/600),0.60,1)
         align(cargo,0,0,10,if w>1100 then 10 else math.floor(69*topScale.Scale)+17)
         bannerScale.Scale=math.min(1,math.max(0.45,(w-16)/385))
@@ -316,22 +262,7 @@ function HUD.new(player,cmd,touch)
         self.me,self.packet,self.time=me,packet,now
         if not self.live then self.armed=nil end
         if shade.Visible then
-            local profile=packet.profile
-            if profile and not packet.loading then
-                owned=profile.owned
-                if not initialized then token,chosen=profile.item,profile.class;initialized=true end
-                local last=profile.last
-                if last then
-                    title.Text=(if last.won then "Extracción completa" elseif last.eliminated then "Sin vidas" else "Tiempo agotado").."    ·    "..last.kills.." bajas    /    "..last.deaths.." caídas"
-                    local names={}
-                    for _,id in last.items do table.insert(names,A.items[id].name) end
-                    haul.Text=if last.eliminated then "Perdiste tu última vida. Tu equipo sigue en el muelle." elseif not last.won then "Botín perdido al cierre  ·  "..last.lost elseif #names>0 then table.concat(names,"  ·  ") else "Volviste sin botín."
-                end
-                refresh()
-            end
-            saved.Text=packet.storage or ""
-            enter.Text=if packet.loading then "Cargando inventario…" elseif packet.wait then "Esperando al resto  ·  "..math.max(0,math.ceil(packet.finish-now)).." s" else "Entrar al puerto"
-            foot.Text="Practicá contra Rook (IA) o jugá contra otra persona. Habilidades con QWER o 1–4."
+            drawDock(packet,now)
             return
         end
         -- The opponent's public lives remain visible in a duel, even when hidden.

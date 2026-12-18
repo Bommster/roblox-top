@@ -83,18 +83,109 @@ local A = {
         }
     }
 }
+-- 0.9+  Numeric definitions are stable across saves. Copies use separate UIDs.
+A.slots={"Weapon","Helmet","Armor","Gloves","Boots","Accessory"}
+A.labels={Weapon="Arma",Helmet="Casco",Armor="Pechera",Gloves="Guantes",Boots="Botas",Accessory="Accesorio"}
+A.tiers={"Común","Poco común","Raro","Épico","Legendario","Mítico"}
+A.colors={"D6E4EA","6BE1A6","70BAFF","CA9BFF","FFAA51","FF6874"}
+A.kits={
+    {"Twin Sabers","Corsair"},{"Twin Daggers","Corsair"},
+    {"Flintlock","Gunslinger"},{"Longbow","Gunslinger"},
+    {"Storm Trident","Stormcaller"},{"Storm Staff","Stormcaller"},
+    {"Sun Staff","Tidekeeper"},{"Sacred Staff","Tidekeeper"},
+    {"Harbor Helm",nil,"Helmet"},{"Deck Coat",nil,"Armor"},
+    {"Rigger Gloves",nil,"Gloves"},{"Tide Boots",nil,"Boots"},
+}
+A.starters={1,2}
+A.defaults={}
+A.prices={45,100,225,480,960,1900}
+for id,item in A.items do
+    item.slot="Accessory";item.rank=if id==6 then 4 elseif id==4 or id==5 then 3 else 1
+    item.tier=A.tiers[item.rank];item.hue=item.hue or A.colors[item.rank]
+end
+for k,kit in A.kits do
+    for rank,tier in A.tiers do
+        local slot=kit[3] or "Weapon"
+        local n=rank-1
+        local bonus=if slot=="Helmet" then "+"..(n*3).." vida"
+            elseif slot=="Armor" then "+"..n.."% defensa"
+            elseif slot=="Gloves" then "+"..n.."% velocidad de ataque"
+            elseif slot=="Boots" then string.format("+%.1f velocidad",n*.2)
+            else "+"..(n*3).."% daño"
+        local id=#A.items+1
+        A.items[id]={name=kit[1],class=kit[2],slot=slot,rank=rank,tier=tier,hue=A.colors[rank],bonus=bonus,kit=k}
+        if rank==1 then
+            table.insert(A.starters,id)
+            if kit[2] and k%2==1 then A.defaults[kit[2]]=id
+            elseif not kit[2] then A.defaults[slot]=id end
+        end
+    end
+end
+A.defaults.Accessory=1
+A.capacity=80
+function A.get(profile,uid)
+    if type(uid)~="string" then return nil end
+    if uid:sub(1,1)=="@" then
+        local id=tonumber(uid:sub(2))
+        if id and table.find(A.starters,id) then return id end
+    else
+        for i,v in profile.pack or {} do if v.uid==uid then return v.def,i end end
+    end
+    return nil
+end
+function A.equipped(profile,class,slot)
+    local set=profile.sets and profile.sets[class]
+    local uid=set and set[slot]
+    local id=A.get(profile,uid)
+    local def=id and A.items[id]
+    if def and def.slot==slot and (not def.class or def.class==class) then return id,uid end
+    id=if slot=="Weapon" then A.defaults[class] else A.defaults[slot]
+    return id,"@"..id
+end
+function A.worn(profile,uid)
+    for class,set in profile.sets or {} do
+        for _,ref in set do if uid==ref then return class end end
+    end
+    return nil
+end
+function A.loadout(profile,class)
+    local gear={}
+    for _,slot in A.slots do gear[slot]=A.equipped(profile,class,slot) end
+    return gear
+end
+function A.stats(class,gear)
+    if not gear then return {} end
+    local weapon=A.items[gear.Weapon]
+    local function level(slot) return A.items[gear[slot]].rank-1 end
+    return {weapon=weapon.name,rank=weapon.rank,hue=weapon.hue,
+        power=math.min(.15,level("Weapon")*.03),life=level("Helmet")*3,armor=level("Armor")*.01,
+        haste=level("Gloves")*.01,speed=level("Boots")*.2}
+end
+function A.spec(p)
+    return A[p.class]
+end
+function A.price(id)
+    return A.prices[A.items[id].rank]
+end
+function A.sell(id)
+    return math.floor(A.price(id)*.4)
+end
+function A.drop(roll,kit)
+    local rank=if roll<=40 then 1 elseif roll<=70 then 2 elseif roll<=88 then 3 elseif roll<=97 then 4 else 5
+    return 6+(kit-1)*6+rank
+end
 function A.execute(target)
     return target and target.hp>0 and target.hp*100<=target.max*35
 end
 function A.basicDelay(player,t)
-    local class=A[player.class]
-    return class.delay*(if player.rage>t then class.skills[4].cadence or 1 else 1)
+    local class=A.spec(player)
+    return class.delay/(1+(player.mods and player.mods.haste or 0))*(if player.rage>t then class.skills[4].cadence or 1 else 1)
 end
 function A.livesLeft(p)
     return math.max(0,A.lives-(p.deaths or 0))
 end
 function A.validGear(class,item)
-    return table.find(A.classes,class)~=nil and type(item)=="number" and item==item and A.items[item]~=nil
+    return table.find(A.classes,class)~=nil and type(item)=="number" and item==item and A.items[item]~=nil and A.items[item].slot=="Accessory"
 end
 function A.dist(x,z)
     return math.sqrt(x*x + z*z)
@@ -157,12 +248,12 @@ end
 function A.status(me,enemy,t)
     if me.out then return "En el puerto" end
     if me.extract then return string.format("Extrayendo · %.1f s",math.max(0,me.extract-t)) end
-    if me.wind then return A[me.class].skills[me.wind.i].name.." · preparando" end
+    if me.wind then return A.spec(me).skills[me.wind.i].name.." · preparando" end
     if (me.interrupted or 0)>t then return "Casteo interrumpido" end
     if me.stun>t then return "Aturdido" end
     if me.mute>t then return "Silencio · básicos debilitados" end
     if me.pending then
-        local skills=A[me.class].skills
+        local skills=A.spec(me).skills
         if me.buffer then return skills[me.pending].name.." → "..skills[me.buffer].name end
         return skills[me.pending].name.." en espera"
     end
@@ -172,7 +263,7 @@ function A.status(me,enemy,t)
     if not A.sight(me.x,me.z,enemy.x,enemy.z) then
         return if me.follow then "Rodeando cobertura" else "Cobertura"
     end
-    if A.dist(me.x-enemy.x,me.z-enemy.z)>A[me.class].range then
+    if A.dist(me.x-enemy.x,me.z-enemy.z)>A.spec(me).range then
         return if me.follow then "En persecución" else "Básico fuera de alcance"
     end
     return "Básicos activos"

@@ -114,6 +114,9 @@ r.implementMethod("Instance","WaitForChild",function(i,name) return i:FindFirstC
 r.implementMethod("Instance","GetPropertyChangedSignal",function() return signal end)
 r.implementProperty("GuiButton","Activated",function() return signal end)
 local hudCode=client.HUD.Source:gsub("root%.AbsoluteSize","Vector2.new(1280,720)")
+local dock=lua.load(client.Dock.Source,{environment=env})()
+env.script={Parent={WaitForChild=function(_,k) return ({Dock=dock,Look=look})[k] end}}
+env.require=function(mod) if mod==dock or mod==look then return mod end;assert(mod==shared.Arena);return A end
 local hud=lua.load(hudCode,{environment=env})()
 local fakePlayer=r.Instance.new("Folder")
 local gui=r.Instance.new("Folder")
@@ -131,7 +134,7 @@ for _,touch in {false,true} do
     view:update(packet,fighters[1],nil,2)
     packet.docked=true
     packet.wait=true
-    packet.profile={item=3,class="Tidekeeper",owned={1,2,3},last={items={3},won=true,deaths=1,kills=2}}
+    packet.profile=require("../src/Inventory").read(A,{item=3,class="Tidekeeper",owned={1,2,3},last={items={3},won=true,deaths=1,kills=2}})
     view:update(packet,fighters[1],nil,3)
     assert(view:menu() and not view.live)
     packet.wait=false
