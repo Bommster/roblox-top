@@ -1,5 +1,9 @@
 # Roblox TOP · Prototipo 0.13
 
+**Autor:** Bommster
+
+**Licencia:** [MIT](LICENSE)
+
 **[Probar en el navegador](Practica.html)** · **[Abrir el proyecto en Studio](Roblox%20TOP.rbxl)** · [Ver el comercio en 24 segundos](docs/Comercio-0.13.mp4) · [Balance](docs/Balance-0.13.md)
 
 ![Gunslinger en el muelle con Longbow y las cuatro habilidades de arco](docs/Muelle-0.13.png)
